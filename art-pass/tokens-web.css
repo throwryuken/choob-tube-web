@@ -117,7 +117,7 @@
 .rno{font:var(--fs-label) var(--ct-font-mono)}
 @media (max-width:599px){.rno{display:none}.mono-tile{width:48px;height:36px}.row{gap:var(--sp-3)}}
 /* channel cards: add class "ctw-cards" to #sc when vlist runs in grid mode (md+). Values in desktop-direction.md §3 */
-#sc.ctw-cards,#sc.ctw-events{padding-top:6px} /* room for the focus ring on row 1 */
+#sc.ctw-cards,#sc.ctw-events,.ctw-cards,.ctw-events{padding-top:6px} /* room for the focus ring on row 1 */
 .ctw-cards .row{border:1px solid var(--ct-line);border-radius:var(--ct-radius);background:var(--ct-surface);padding:0 var(--sp-2) 0 var(--sp-4);gap:var(--sp-3)}
 .ctw-cards .rno{width:32px}
 .ctw-cards .mono-tile{width:64px;height:48px}
@@ -128,6 +128,7 @@
 .tart{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:12px;font:600 15px/20px var(--ct-font);color:var(--ct-text)}
 .tart img{position:absolute;inset:0}
 .tart .ctw-ph-ic{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:40px;height:40px;color:var(--ct-phosphor-deep)} /* decorative, aria-hidden */
+.tart .ctw-ph-ic .ms{font-size:40px;width:40px;height:40px}
 .tart .ctw-ph-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tname{font:600 14px/20px var(--ct-font)}
 .tmeta{font:var(--fs-label)/var(--lh-label) var(--ct-font-mono)}
@@ -148,7 +149,7 @@
 .empty h3{margin:0;font:600 18px/24px var(--ct-font)}
 .empty p{margin:0;font:var(--fs-body)/var(--lh-body) var(--ct-font);color:var(--ct-muted)}
 .ctw-empty-art{position:relative;width:96px;height:96px;display:grid;place-items:center;color:var(--ct-phosphor);filter:drop-shadow(0 0 8px rgba(62,230,240,.35))}
-.ctw-empty-art svg{width:72px;height:72px}
+.ctw-empty-art svg,.ctw-empty-art .ms{width:72px;height:72px;font-size:72px}
 .ctw-empty-art::after{content:"";position:absolute;inset:0;background:var(--ct-scanlines);pointer-events:none}
 .empty.is-error h3{color:var(--ct-error)}
 /* form fields: visible boundary 3:1 */
@@ -163,9 +164,8 @@
 #pSub{color:var(--ct-video-text-2)}
 .pbot{padding:var(--sp-6) var(--ctw-gutter) var(--sp-3)}
 .tbtn.side{position:relative;background:var(--ctw-transport-bg);border:1.5px solid var(--ct-phosphor-deep);color:var(--ct-text)}
-.tbtn.side svg{width:40px;height:40px}
-.tbtn.side .ctw-n30{position:absolute;inset:0;display:grid;place-items:center;padding-top:3px;font:700 12px/1 var(--ct-font);letter-spacing:-.02em;pointer-events:none} /* markup: <span class="ctw-n30" aria-hidden="true">30</span> */
-.tbtn.side.fwd svg{transform:scaleX(-1)} /* same arc glyph mirrored; numeral is not mirrored */
+.tbtn.side svg,.tbtn.side .ms{width:40px;height:40px;font-size:40px}
+.tbtn.side .ctw-n30{display:none}
 @media (hover:hover) and (pointer:fine){
   .tbtn.side:hover{border-color:var(--ct-phosphor);color:var(--ct-phosphor)}
   .tbtn.main:hover{background:var(--ctw-phosphor-hover)}
@@ -216,7 +216,8 @@
 .ctw-pin.is-error .ctw-pin-cell.is-filled::before{background:var(--ct-error);box-shadow:none}
 .ctw-pin.is-error{animation:ctw-shake 240ms var(--ct-ease)}
 .ctw-pin.is-locked .ctw-pin-cell{background:var(--ct-disabled-bg);border-color:var(--ct-line)}
-.ctw-pin-msg{min-height:20px;font:var(--fs-meta)/var(--lh-meta) var(--ct-font);color:var(--ct-muted)}
+#fGate,.ctw-auth form{display:flex;flex-direction:column;width:100%;align-items:stretch}
+.ctw-pin-msg{margin:8px 0 16px;min-height:20px;font:var(--fs-meta)/var(--lh-meta) var(--ct-font);color:var(--ct-muted)}
 .ctw-pin-msg.is-error{color:var(--ct-error)} .ctw-pin-msg.is-locked{color:var(--ct-amber)}
 .ctw-spin{width:20px;height:20px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:ctw-rot .8s linear infinite}
 @keyframes ctw-caret{50%{opacity:0}}
@@ -237,3 +238,23 @@
 .ctw-auth .ctw-src .u{font:var(--fs-body)/var(--lh-body) var(--ct-font);color:var(--ct-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ctw-auth .field{width:100%;text-align:left;margin:0}
 .ctw-auth .ct-actions{padding:0;width:100%}
+
+/* v0.1.3 leftovers: Material Symbols font, phone fade, PIN <360, sports events */
+@font-face{font-family:"Material Symbols Rounded";src:url("fonts/material-symbols-rounded.woff2") format("woff2");font-style:normal;font-weight:100 700;font-display:block}
+.ms{font-family:"Material Symbols Rounded";font-weight:300;font-style:normal;font-size:var(--ct-icon,24px);width:1em;height:1em;line-height:1;letter-spacing:normal;display:inline-block;overflow:hidden;white-space:nowrap;user-select:none;font-feature-settings:"liga";-webkit-font-feature-settings:"liga";font-variation-settings:"FILL" 0,"wght" 300,"GRAD" 0,"opsz" 24;-webkit-font-smoothing:antialiased;flex:none;speak:never}
+.tab.is-on .ms,.star.is-on .ms,#pFav.is-on .ms{font-variation-settings:"FILL" 1,"wght" 300,"GRAD" 0,"opsz" 24}
+.tab.is-on .ms{filter:drop-shadow(0 0 4px rgba(62,230,240,.6))}
+#tabsWide .tab .ms{font-size:20px;font-variation-settings:"FILL" 0,"wght" 300,"GRAD" 0,"opsz" 20}
+#tabsWide .tab.is-on .ms{font-variation-settings:"FILL" 1,"wght" 300,"GRAD" 0,"opsz" 20}
+@media (min-width:1024px) and (max-width:1279px){#tabsWide .tab .ms{display:none}}
+.tbtn.main .ms{font-size:var(--ct-icon-xl,40px);font-variation-settings:"FILL" 1,"wght" 300,"GRAD" 0,"opsz" 40}
+.tbtn.side .ms{font-variation-settings:"FILL" 0,"wght" 300,"GRAD" 0,"opsz" 40}
+.ct-icon-btn .ms{font-size:var(--ct-icon,24px)}
+.ctw-fade-x{position:relative}
+@media (max-width:599px){
+  .ctw-fade-x::after{content:"";position:absolute;top:0;right:0;bottom:0;width:24px;background:linear-gradient(to right,transparent,var(--ct-bg));pointer-events:none;z-index:1}
+  .card,.ctw-rail-hint{width:240px}
+}
+.ctw-events .row .star{position:absolute;top:4px;right:4px}
+.ctw-events .nowbar{max-width:none}
+@media (max-width:359px){.ctw-pin{gap:6px}.ctw-pin-cell{width:44px;height:56px}}

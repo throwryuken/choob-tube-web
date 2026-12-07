@@ -1,0 +1,6 @@
+Material Symbols Rounded (variable font subset)
+Copyright 2022–2026 Google LLC
+Licensed under the Apache License, Version 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+https://github.com/google/material-design-icons
+Subset is limited to the icons CHOOB TUBE WEB uses (FILL / wght / opsz axes).

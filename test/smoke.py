@@ -9,6 +9,7 @@ PATH = open(os.path.join(ROOT, ".sitepath")).read().strip()
 SITE = f"http://127.0.0.1:8080/{PATH}/"; BACK = "http://127.0.0.1:8787"; PIN = "test-pin-0000"
 SHOTS = os.path.join(ROOT, "shots"); os.makedirs(SHOTS, exist_ok=True)
 SIZES = [(360, 780), (1280, 800), (1920, 1080), (3840, 2160)]
+EXTRA = [(390, 844), (344, 882), (384, 832), (690, 829), (884, 1104), (1440, 900)]
 R = {"pass": [], "fail": [], "metrics": {}}
 def ok(name, cond, extra=""):
     (R["pass"] if cond else R["fail"]).append(name + (f" ({extra})" if extra else "")); print(("PASS " if cond else "FAIL ") + name, extra, flush=True)
@@ -49,18 +50,19 @@ def run():
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.add_init_script(GATE_OVERRIDE)
             pg.goto(SITE); pg.wait_for_selector("#fGate")
-            if w == 1280:
-                pg.screenshot(path=f"{SHOTS}/gate-{tag}.png")
+            if w in (360, 1280):
+                if w == 1280: pg.screenshot(path=f"{SHOTS}/gate-{tag}.png")
                 # wrong pin stays on the gate
                 open_gate(pg, "0000", expect_ok=False)
                 err = pg.locator("#gErr").inner_text()
                 ok(f"{tag} wrong page PIN is rejected", "Wrong" in err or "wrong" in err.lower() or "PIN" in err)
                 pg.screenshot(path=f"{SHOTS}/gate-error-{tag}.png")
                 open_gate(pg, GATE_FAKE, expect_ok=True)
-                ok(f"{tag} fake page PIN opens the setup screen", pg.locator("#fBackend").count() == 1)
-                # memory: reload should skip the gate
-                pg.reload(); pg.wait_for_selector("#fBackend, #view .row", timeout=15000)
-                ok(f"{tag} page PIN is remembered in localStorage", pg.locator("#fGate").count() == 0)
+                if w == 1280:
+                    ok(f"{tag} fake page PIN opens the setup screen", pg.locator("#fBackend").count() == 1)
+                    # memory: reload should skip the gate
+                    pg.reload(); pg.wait_for_selector("#fBackend, #view .row", timeout=15000)
+                    ok(f"{tag} page PIN is remembered in localStorage", pg.locator("#fGate").count() == 0)
             else:
                 open_gate(pg, GATE_FAKE, expect_ok=True)
             pg.wait_for_selector("#fBackend")
@@ -93,9 +95,9 @@ def run():
                 tab(pg, "search"); pg.fill("#q", "test movie"); pg.wait_for_timeout(600); keys = scroll_last(pg, ".row", "search")
                 ok(f"{tag} Search results reach the end (2000 cap shown)", len(keys) > 0 and pg.evaluate("document.querySelector('#sc .vinner').style.height") == f"{2000*72}px")
             if w == 1280:
-                # favorites isolation across sources
-                tab(pg, "home"); pg.locator("#sc .star:not(.is-on)").first.click(); pg.wait_for_timeout(200); fk = pg.evaluate("__ctw.favs('default')")
-                ok("favorite saved on default", len(fk) == 1)
+                # favorites isolation across sources (backend KV may already hold a leftover default favorite)
+                tab(pg, "home"); before = pg.evaluate("__ctw.favs('default')"); pg.locator("#sc .star:not(.is-on)").first.click(); pg.wait_for_timeout(200); fk = pg.evaluate("__ctw.favs('default')")
+                ok("favorite saved on default", len(fk) == len(before) + 1, f"{len(before)} -> {len(fk)}")
                 pg.click("#btnGear"); pg.click("#addSrc2"); pg.fill("#fAdd [name=name]", "xxx"); pg.fill("#fAdd [name=m3u]", "http://127.0.0.1:18791/xxx.m3u"); pg.click("#fAdd [type=submit]")
                 pg.wait_for_function("__ctw.D && __ctw.D.live.length===200", timeout=30000)
                 tab(pg, "favorites"); ok("xxx starts with no favorites (default's don't leak in)", pg.locator("#view .empty").count() == 1)
@@ -104,7 +106,7 @@ def run():
                 pg.screenshot(path=f"{SHOTS}/xxx-source-{tag}.png")
                 pg.click("#srcPill"); pg.click("[data-pick=default]"); pg.wait_for_function("__ctw.cfg.active==='default' && __ctw.D && __ctw.D.live.length>6000", timeout=60000)
                 tab(pg, "favorites"); names = pg.locator("#view .rtitle").all_inner_texts()
-                ok("default favorites show no xxx items", len(names) == 1 and not any("XXX" in n for n in names), f"{len(names)} shown")
+                ok("default favorites show no xxx items", len(names) == len(fk) and not any("XXX" in n for n in names), f"{len(names)} shown, expected {len(fk)}")
                 st = pg.evaluate(f"fetch('{BACK}/v1/state',{{headers:{{authorization:'Bearer '+__ctw.cfg.token}}}}).then(r=>r.json())")
                 ok("backend favorites hold only default's list", st["favorites"] == fk and not any(k in st["favorites"] for k in xk))
                 pg.screenshot(path=f"{SHOTS}/favorites-{tag}.png")
@@ -125,6 +127,10 @@ def run():
                 pg.mouse.click(box["x"] + box["width"] * 0.25, box["y"] + box["height"] / 2); pg.wait_for_timeout(400); a4 = v("v.currentTime"); ok(f"{tag} click bar seeks to 25%", 7 < a4 < 14, f"t={a4:.1f}")
                 pg.mouse.move(box["x"] + 5, box["y"] + 14); pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] * 0.75, box["y"] + 14, steps=8); pg.mouse.up(); pg.wait_for_timeout(400)
                 a5 = v("v.currentTime"); ok(f"{tag} drag bar seeks to 75%", 26 < a5 < 34, f"t={a5:.1f}")
+                if w == 1280:
+                    pg.locator("#pBar").focus(); pg.wait_for_timeout(200)
+                    ok(f"{tag} seek bar has keyboard focus", pg.evaluate("document.activeElement && document.activeElement.id==='pBar'"))
+                    pg.screenshot(path=f"{SHOTS}/seek-knob-focus-{tag}.png")
                 pg.keyboard.press("f"); pg.wait_for_timeout(500); ok(f"{tag} F enters fullscreen", pg.evaluate("!!document.fullscreenElement"))
                 pg.screenshot(path=f"{SHOTS}/player-vod-{tag}.png"); pg.keyboard.press("f"); pg.wait_for_timeout(400)
                 pg.keyboard.press("Escape"); pg.wait_for_timeout(300); ok(f"{tag} Esc closes player", pg.evaluate("document.querySelector('#player').hidden"))
@@ -135,6 +141,31 @@ def run():
                     ok(f"{tag} {label} plays through proxy", good)
                     if w == 1280: pg.screenshot(path=f"{SHOTS}/player-live-{'ts' if 'TS' in label else 'hls'}-{tag}.png")
                     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+            # Art Director extra widths: same loaded session, just resize (avoids a 6× playlist re-parse)
+            if w == 1280:
+                for ew, eh in EXTRA:
+                    etag = f"{ew}x{eh}"
+                    pg.set_viewport_size({"width": ew, "height": eh})
+                    pg.evaluate("window.__ctw.render()")
+                    pg.wait_for_timeout(400)
+                    R["metrics"][etag] = {"from": "1280-resize"}
+                    for tn, sel in [("home", ".row"), ("guide", ".grow"), ("ondemand", ".tile"), ("sports", ".row,.ctw-event"), ("favorites", ".empty,.row"), ("search", ".sbox")]:
+                        tab(pg, tn); pg.wait_for_selector(f"#view {sel.split(',')[0]}, #view {sel.split(',')[-1]}", timeout=10000)
+                        top = pg.evaluate("['#srcPill','#btnRefresh','#btnGear'].every(s=>{const e=document.querySelector(s);const r=e.getBoundingClientRect();return r.width>0&&r.height>0})")
+                        ok(f"{etag} tab {tn} renders with pill/refresh/gear", pg.locator(f"#view {sel.split(',')[0]}").count() + pg.locator(f"#view {sel.split(',')[-1]}").count() > 0 and top)
+                        if tn in ("home", "guide", "ondemand", "sports"):
+                            pg.screenshot(path=f"{SHOTS}/{tn}-{etag}.png")
+                    if ew in (390, 1440):
+                        tab(pg, "search"); pg.fill("#q", "Test Movie 00002"); pg.wait_for_timeout(500); pg.click("#sc .row >> nth=0")
+                        try:
+                            pg.wait_for_function("document.querySelector('#video').currentTime>0.2", timeout=20000)
+                            pg.mouse.move(ew / 2, eh / 2); pg.wait_for_timeout(200)
+                            pg.screenshot(path=f"{SHOTS}/player-vod-{etag}.png")
+                            ok(f"{etag} movie player opens", True)
+                        except Exception as e:
+                            ok(f"{etag} movie player opens", False, str(e)[:80])
+                        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+                pg.set_viewport_size({"width": w, "height": h})
             # reload: opens from IndexedDB cache, no refetch
             t3 = time.time(); pg.reload(); pg.wait_for_function("window.__ctw.D && window.__ctw.D.live.length>0 && window.__ctw.D.gts>0", timeout=60000)
             R["metrics"][tag]["cached_open_s"] = round(time.time() - t3, 1)

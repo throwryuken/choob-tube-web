@@ -1,6 +1,6 @@
 # CHOOB TUBE WEB
 
-Browser version of CHOOB TUBE, v0.1.2. The Android app stays separate and untouched. One static page in `docs/<site folder>/`, served by GitHub Pages. Phone-web (360 px) up to 4K, mouse, keyboard and touch.
+Browser version of CHOOB TUBE, v0.1.3. The Android app stays separate and untouched. One static page in `docs/<site folder>/`, served by GitHub Pages. Phone-web (360 px) up to 4K, mouse, keyboard and touch.
 
 ## Secret-free shell
 The site holds no playlist links, no provider login, no PIN value, and no token. It does ship a salted hash used by the page-access PIN screen (see below). After that PIN, on first run it asks for either:

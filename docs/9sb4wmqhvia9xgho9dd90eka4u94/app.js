@@ -1,32 +1,32 @@
 // CHOOB TUBE WEB v0.1.0 — secret-free shell. Backend URL, token and own-source links live only in this browser's localStorage.
 // VD no-poll rule: no setInterval anywhere; data refreshes only on open (when stale) or the refresh button.
 "use strict";
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const I = {
-  home: "M12 5.69 17 10.19V18h-2v-6H9v6H7v-7.81L12 5.69M12 3 2 12h3v8h6v-6h2v6h6v-8h3z",
-  guide: "M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z",
-  vod: "M4 6h16v12H4zm2 2v8h12V8zm4.5 1.5 5 3.5-5 3.5z",
-  sports: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1.5 1.6 2.7 2-1 3.1h-3.4L10.8 5.6zM5.6 9.5l2.9-.1 1.1 3.3-2.3 2.4-2.4-1.1A8 8 0 0 1 5.6 9.5M9.3 19l.8-2.8h3.8L14.7 19a8 8 0 0 1-5.4 0m7.5-4.2-2.4 1.1-2.3-2.4 1.1-3.3 2.9.1a8 8 0 0 1 .7 4.5z",
-  fav: "m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.62L12 2 9.19 8.62 2 9.24l5.46 4.73L5.82 21z",
-  search: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14",
-  refresh: "M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 8 8h-2a6 6 0 1 1-6-6 6 6 0 0 1 4.24 1.76L13 11h7V4z",
-  gear: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-1L14.5 2.5a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.38 2.45c-.6.23-1.15.54-1.64.94l-2.4-.96a.5.5 0 0 0-.6.22L2.66 8.9a.5.5 0 0 0 .12.64L4.8 11.12c-.04.31-.06.63-.06.94s.02.63.06.94L2.78 14.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.37.3.6.22l2.39-.96c.5.4 1.05.71 1.64.94l.38 2.45c.05.28.26.5.5.5h4c.24 0 .45-.22.5-.5l.38-2.45c.6-.23 1.14-.54 1.63-.94l2.4.96c.23.08.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7",
-  close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
-  play: "M8 5v14l11-7z",
-  pause: "M6 19h4V5H6zm8-14v14h4V5z",
-  back: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
-  fwd: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
-  vol: "M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8.97v6.05A4.47 4.47 0 0 0 16.5 12M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77",
-  mute: "M16.5 12A4.5 4.5 0 0 0 14 8.97v2.18l2.45 2.45c.03-.2.05-.4.05-.6M19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71M4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9zM12 4 9.91 6.09 12 8.18z",
-  full: "M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z",
-  exitfull: "M5 16h3v3h2v-5H5zm3-8H5v2h5V5H8zm6 11h2v-3h3v-2h-5zm2-11V5h-2v5h5V8z",
-  error: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m1 15h-2v-2h2zm0-4h-2V7h2z",
-  lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2m-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2m3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1z",
-  movie: "M18 4v1.5l-2 1.09V4H8v2.59L6 5.5V4c0-.55.45-1 1-1h10c.55 0 1 .45 1 1m-2 5.23 2-1.09V18c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1V8.14l2 1.09V18h10z",
+  home: "home",
+  guide: "view_timeline",
+  vod: "video_library",
+  sports: "sports",
+  fav: "star",
+  search: "search",
+  refresh: "refresh",
+  gear: "settings",
+  close: "close",
+  play: "play_arrow",
+  pause: "pause",
+  back: "replay_30",
+  fwd: "forward_30",
+  vol: "volume_up",
+  mute: "volume_off",
+  full: "fullscreen",
+  exitfull: "fullscreen_exit",
+  error: "error",
+  lock: "lock",
+  movie: "movie",
 };
-const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const svg = (n) => `<span class="ms" aria-hidden="true">${I[n]}</span>`;
 const TABS = [["home", "Home", "home"], ["guide", "Guide", "guide"], ["ondemand", "On Demand", "vod"], ["sports", "Sports", "sports"], ["favorites", "Favorites", "fav"], ["search", "Search", "search"]];
 
 // ---------- settings (localStorage only) ----------
@@ -281,16 +281,17 @@ const findItem = (k) => {
 };
 
 // ---------- virtual list ----------
-function vlist(scroller, { count, rowH, render: rr, grid }) {
-  const inner = document.createElement("div"); inner.className = "vinner"; scroller.appendChild(inner);
+function vlist(scroller, { count, rowH, render: rr, grid, mount }) {
+  const inner = document.createElement("div"); inner.className = "vinner"; (mount || scroller).appendChild(inner);
   let cols = 1, tw = 0, th = rowH, raf = 0, last = "";
+  const origin = () => inner.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
   const layout = () => {
     if (grid) { const w = scroller.clientWidth - 2 * grid.pad; cols = Math.max(1, Math.floor((w + grid.gap) / (grid.minW + grid.gap))); tw = (w - (cols - 1) * grid.gap) / cols; th = tw * grid.ratio + grid.extra; }
     inner.style.height = Math.ceil(count / cols) * (grid ? th + grid.gap : rowH) + "px";
   };
   const draw = () => {
-    raf = 0; const h = grid ? th + grid.gap : rowH;
-    const a = Math.max(0, Math.floor(scroller.scrollTop / h) - 4), b = Math.min(Math.ceil(count / cols), Math.ceil((scroller.scrollTop + scroller.clientHeight) / h) + 4);
+    raf = 0; const h = grid ? th + grid.gap : rowH; const top0 = origin();
+    const a = Math.max(0, Math.floor((scroller.scrollTop - top0) / h) - 4), b = Math.min(Math.ceil(count / cols), Math.ceil((scroller.scrollTop + scroller.clientHeight - top0) / h) + 4);
     const key = a + ":" + b + ":" + cols; if (key === last) return; last = key;
     let html = "";
     for (let r = a; r < b; r++) for (let c = 0; c < cols; c++) {
@@ -349,9 +350,17 @@ function vHome(v) {
   let top = "";
   if (li) top += `<div class="hero" data-k="${esc(last.k)}" tabindex="0" role="button"><span class="tbtn main" style="width:48px;height:48px">${svg("play")}</span><div class="rtext"><div class="ct-h2" style="margin:0">Continue watching</div><div class="rtitle">${esc(li.n)}</div></div></div>`;
   const fl = favs().map(findItem).filter(Boolean).slice(0, 20);
-  if (fl.length) top += `<div class="pad" style="padding-bottom:0"><div class="ct-h2" style="margin:0 0 8px">Favorites</div></div><div class="strip">${fl.map((o) => `<button class="card" data-k="${esc(o.k)}"><div class="rtitle">${esc(o.n)}</div><div class="rsub">${esc((o.k[0] === "l" && nowProg(o)?.[2]) || o.g || "")}</div></button>`).join("")}<div class="ctw-rail-hint" aria-hidden="true">Swipe for more</div></div>`;
+  if (fl.length) {
+    const gutter = innerWidth >= 1024 ? 32 : innerWidth >= 600 ? 24 : 16;
+    const cap = innerWidth >= 1024 ? 1600 : innerWidth >= 600 ? 720 : innerWidth - 2 * gutter;
+    const inner = Math.min(innerWidth - 2 * gutter, cap);
+    const cardW = innerWidth < 600 ? 240 : 296;
+    const slots = Math.max(1, Math.floor((inner + 16) / (cardW + 16)));
+    const hint = fl.length < slots ? `<div class="ctw-rail-hint" aria-hidden="true">Star a channel to pin it here</div>` : "";
+    top += `<div class="pad" style="padding-bottom:0"><div class="ct-h2" style="margin:0 0 8px">Favorites</div></div><div class="ctw-fade-x"><div class="strip">${fl.map((o) => `<button class="card" data-k="${esc(o.k)}"><div class="rtitle">${esc(o.n)}</div><div class="rsub">${esc((o.k[0] === "l" && nowProg(o)?.[2]) || o.g || "")}</div></button>`).join("")}${hint}</div></div>`;
+  }
   const list = homeCat === "all" ? D.live : D.live.filter((c) => c.cat === homeCat);
-  v.innerHTML = top + `<div class="chips">${CATCHIPS.map(([id, l]) => `<button class="ct-chip${homeCat === id ? " is-selected" : ""}" data-cat="${id}">${l}</button>`).join("")}</div><div class="scroll" id="sc"></div>`;
+  v.innerHTML = top + `<div class="ctw-fade-x"><div class="chips">${CATCHIPS.map(([id, l]) => `<button class="ct-chip${homeCat === id ? " is-selected" : ""}" data-cat="${id}">${l}</button>`).join("")}</div></div><div class="scroll" id="sc"></div>`;
   if (!list.length) $("#sc").innerHTML = emptyState("No channels here", "Try another category or refresh.", "guide");
   else listChannels($("#sc"), list);
   v._list = list;
@@ -381,7 +390,7 @@ function vGuide(v) {
 }
 function vVod(v) {
   const list = vodKind === "movies" ? D.movies : D.shows;
-  v.innerHTML = `<div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${fmtN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${fmtN(D.shows.length)}</button></div><div class="scroll" id="sc"></div>`;
+  v.innerHTML = `<div class="ctw-fade-x"><div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${fmtN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${fmtN(D.shows.length)}</button></div></div><div class="scroll" id="sc"></div>`;
   if (!list.length) { $("#sc").innerHTML = emptyState("Nothing on demand", "This source has no " + vodKind + ".", "vod"); return; }
   vlist($("#sc"), { count: list.length, render: (i, st) => vodTile(list[i], st), grid: { minW: innerWidth < 1024 ? 140 : 176, gap: innerWidth < 1024 ? 12 : 16, pad: innerWidth < 1024 ? 16 : 32, ratio: 1.5, extra: 44 } });
 }
@@ -395,11 +404,28 @@ function sportsList() {
   }
   return { live, rest };
 }
+function eventCard(c, style) {
+  const np = nowProg(c);
+  const title = np ? np[2] : c.n;
+  const sub = np ? `${esc(c.n)} · until ${hhmm(np[1])}` : esc(c.g || "");
+  const bar = np ? `<div class="nowbar"><i style="width:${Math.round(100 * (Date.now() - np[0]) / (np[1] - np[0]))}%"></i></div>` : "";
+  return `<div class="row ctw-event" style="${style}" data-k="${esc(c.k)}" tabindex="0" role="button"><div class="rtitle">${esc(title)}</div><div class="rsub">${sub}</div>${bar}${star(c.k)}</div>`;
+}
 function vSports(v) {
-  const { live, rest } = sportsList(); const list = live.concat(rest);
+  const { live, rest } = sportsList();
   v.innerHTML = `<div class="pad" style="padding-bottom:0;flex:none"><div class="ct-h2" style="margin:0">Live now · ${fmtN(live.length)}</div><div class="note">Games and events on right now, then every other sports channel (${fmtN(rest.length)}).</div></div><div class="scroll" id="sc" style="margin-top:8px"></div>`;
-  if (!list.length) { $("#sc").innerHTML = emptyState("No sports channels", "This source has no sports channels.", "sports"); return; }
-  listChannels($("#sc"), list);
+  if (!live.length && !rest.length) { $("#sc").innerHTML = emptyState("No sports channels", "This source has no sports channels.", "sports"); return; }
+  const sc = $("#sc");
+  const pad = innerWidth >= 1024 ? 32 : 16;
+  if (live.length) {
+    const box = document.createElement("div"); box.className = "ctw-events"; box.id = "scLive"; sc.appendChild(box);
+    vlist(sc, { mount: box, count: live.length, rowH: 120, grid: { minW: 320, gap: 16, pad, ratio: 0, extra: 120 }, render: (i, st) => eventCard(live[i], st) });
+  }
+  if (rest.length) {
+    const box = document.createElement("div"); box.className = "ctw-cards"; box.id = "scRest"; sc.appendChild(box);
+    const g = chanGrid();
+    vlist(sc, { mount: box, count: rest.length, rowH: 72, grid: g || undefined, render: (i, st) => chRow(rest[i], st) });
+  }
 }
 function vFavs(v) {
   const list = favs().map(findItem).filter(Boolean);
@@ -564,8 +590,8 @@ function updIcons() {
 function barFrac(e) { const r = $("#pBar").getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); }
 function initPlayer() {
   $("#pClose").innerHTML = svg("close");
-  $("#pBack").innerHTML = svg("back") + `<span class="ctw-n30" aria-hidden="true">30</span>`;
-  $("#pFwd").innerHTML = svg("fwd") + `<span class="ctw-n30" aria-hidden="true">30</span>`;
+  $("#pBack").innerHTML = svg("back");
+  $("#pFwd").innerHTML = svg("fwd");
   $("#pFwd").classList.add("fwd");
   $("#pClose").onclick = closePlayer; $("#pBack").onclick = () => jump(-30); $("#pFwd").onclick = () => jump(30); $("#pPlay").onclick = togglePlay;
   $("#pMute").onclick = toggleMute; $("#pFull").onclick = toggleFull; $("#pVol").oninput = (e) => setVol(+e.target.value);
@@ -621,4 +647,4 @@ window.addEventListener("pagehide", saveProgress);
 initPlayer();
 if (storedGateOk()) { rememberGate(LS.get("gateTok", "")); afterGate(); }
 else renderGate();
-window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk };
+window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk, render };

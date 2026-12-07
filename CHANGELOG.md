@@ -1,4 +1,9 @@
 # Changelog
+## v0.1.3 (2026-12-07)
+- Art Director leftovers from the v0.1.2 pass: Favorites rail hint is "Star a channel to pin it here", and only when there are fewer favorites than visible slots. Gate error message has 8px above the PIN cells and 16px below to Open. Phone Favorites rail and chips get a 24px right-edge fade to the background; rail cards are 240px so the next card peeks (~88px at 360). Sports live-now uses 320×120 event cards (4 columns at 1600). PIN cells shrink to 44×56 with a 6px gap under 360px.
+- Icons are Material Symbols Rounded (FILL 0, wght 300), bundled as a 23 KB local woff2 subset — no CDN. Play/pause fill when active; official `replay_30` / `forward_30` glyphs replace the custom 30 overlay.
+- Smoke adds 390, 344, 384, 690, 884 and 1440 widths, plus gate-error shots at 360 and 1280 and a seek-knob keyboard-focus shot.
+
 ## v0.1.2 (2026-12-07)
 - Art Director polish: scanlines off the UI, lockup 144×40 (diamond under 400px), bottom nav below 1024 / top pills at 1024+, content capped at 1600px with channel card grids, labelled ±30 buttons, 44px seek bar with a ring on the knob, short monograms, field borders #626A7D, 12px guide times, styled empty states, nav and source pill hidden on setup, Material-style icons, PIN gate cells with error / loading / lockout states.
 - Local relay: browser User-Agent upstream (providers were returning 403 to Python-urllib), extra allowed hosts from secrets (`stream_base_url`), UTF-8 BOM-safe config on Windows, file logging, installer skips self-copy, optional local playlist file.
