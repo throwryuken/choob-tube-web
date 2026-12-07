@@ -1,7 +1,7 @@
 // CHOOB TUBE WEB v0.1.0 — secret-free shell. Backend URL, token and own-source links live only in this browser's localStorage.
 // VD no-poll rule: no setInterval anywhere; data refreshes only on open (when stale) or the refresh button.
 "use strict";
-const VERSION = "0.1.3";
+const VERSION = "0.2.0";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const I = {
@@ -25,6 +25,8 @@ const I = {
   error: "error",
   lock: "lock",
   movie: "movie",
+  sort: "sort",
+  check: "check",
 };
 const svg = (n) => `<span class="ms" aria-hidden="true">${I[n]}</span>`;
 const TABS = [["home", "Home", "home"], ["guide", "Guide", "guide"], ["ondemand", "On Demand", "vod"], ["sports", "Sports", "sports"], ["favorites", "Favorites", "fav"], ["search", "Search", "search"]];
@@ -211,6 +213,7 @@ async function loadSource(force) {
   D = null; render();
   const cat = await idb.get("cat:" + sid).catch(() => null);
   const epg = await idb.get("epg:" + sid).catch(() => null);
+  if (cat && (!cat.ord || cat.ord.v !== 1)) { try { cat.ord = await work({ cmd: "index", movies: cat.movies, shows: cat.shows }); idb.put("cat:" + sid, cat).catch(() => {}); } catch { /* sorts fall back to playlist order */ } }
   if (cat) D = { ...cat, byId: (epg && epg.byId) || {}, gts: (epg && epg.ts) || 0 };
   render();
   let hours = 24;
@@ -230,7 +233,7 @@ async function refreshCatalog(sid) {
     if (!L.m3u) throw new Error("no playlist link for this source");
     status("Loading playlist…");
     const r = await work({ cmd: "m3u", url: L.m3u, headers: L.headers }, (p) => status(`Loading playlist… ${fmtN(p.n)} entries` + (p.total ? ` · ${Math.round(100 * p.got / p.total)}%` : "")));
-    const rec = { live: r.live, movies: r.movies, shows: r.shows, entries: r.entries, ts: Date.now() };
+    const rec = { live: r.live, movies: r.movies, shows: r.shows, entries: r.entries, ord: r.ord, ts: Date.now() };
     await idb.put("cat:" + sid, rec);
     if (cfg.active === sid) { D = { ...rec, byId: (D && D.byId) || {}, gts: (D && D.gts) || 0 }; status(`Playlist: ${fmtN(r.live.length)} channels · ${fmtN(r.movies.length)} movies · ${fmtN(r.shows.length)} shows`); render(); }
   } catch (e) { status("Playlist failed: " + e.message, true); }
@@ -281,7 +284,7 @@ const findItem = (k) => {
 };
 
 // ---------- virtual list ----------
-function vlist(scroller, { count, rowH, render: rr, grid, mount }) {
+function vlist(scroller, { count, rowH, render: rr, grid, mount, label }) {
   const inner = document.createElement("div"); inner.className = "vinner"; (mount || scroller).appendChild(inner);
   let cols = 1, tw = 0, th = rowH, raf = 0, last = "";
   const origin = () => inner.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
@@ -302,10 +305,61 @@ function vlist(scroller, { count, rowH, render: rr, grid, mount }) {
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
   scroller.addEventListener("scroll", kick, { passive: true });
-  const ro = new ResizeObserver(() => { layout(); last = ""; kick(); }); ro.observe(scroller);
-  layout(); draw();
+  const fs = fastScroll(scroller);
+  (scroller._segs || (scroller._segs = [])).push({ top: origin, h: () => (grid ? th + grid.gap : rowH), cols: () => cols, count, label });
+  const ro = new ResizeObserver(() => { layout(); last = ""; kick(); fs.update(); }); ro.observe(scroller);
+  layout(); draw(); fs.update();
   return { redraw: () => { last = ""; draw(); } };
 }
+
+// ---------- fast scroll: a draggable thumb on every virtual list (mouse + touch), with a bubble. Wheel/touch/keys stay precise. No timers. ----------
+function fastScroll(sc) {
+  if (sc._fs) return sc._fs;
+  const host = sc.parentElement;
+  const tr = document.createElement("div"); tr.className = "fs"; tr.hidden = true;
+  tr.innerHTML = `<div class="fs-thumb" aria-hidden="true"></div><div class="fs-bubble" aria-hidden="true"></div>`;
+  host.appendChild(tr);
+  if (!sc.classList.contains("guide")) sc.classList.add("fs-on"); // the guide keeps its native bars (it also scrolls sideways)
+  const thumb = tr.firstChild, bub = tr.lastChild; let drag = null, raf = 0;
+  const geo = () => { const ch = sc.clientHeight, sh = sc.scrollHeight; return { ch, sh, th: Math.max(48, Math.min(ch, Math.round(ch * ch / sh))) }; };
+  const labelAt = () => {
+    const y = sc.scrollTop, { ch, sh } = geo(); let seg = null;
+    for (const s of sc._segs || []) if (y + 1 >= s.top() || !seg) seg = s;
+    if (!seg) return "";
+    const atEnd = y >= sh - ch - 1; const row = Math.floor(Math.max(0, y - seg.top()) / seg.h());
+    const i = atEnd ? seg.count - 1 : Math.min(seg.count - 1, row * seg.cols());
+    return seg.label ? seg.label(Math.max(0, i), seg.count) : `${fmtN(Math.max(0, i) + 1)} / ${fmtN(seg.count)}`;
+  };
+  const paint = () => {
+    raf = 0; const { ch, sh, th } = geo(); const can = sh > ch + 1; tr.hidden = !can; if (!can) return;
+    tr.style.top = sc.offsetTop + "px"; tr.style.height = ch + "px"; tr.style.right = Math.max(0, sc.offsetWidth - sc.clientWidth) + "px";
+    const y = (sc.scrollTop / (sh - ch)) * (ch - th); thumb.style.height = th + "px"; thumb.style.transform = `translateY(${y}px)`;
+    bub.style.transform = `translateY(${y + th / 2 - 20}px)`;
+    if (drag) bub.textContent = labelAt();
+  };
+  const update = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  sc.addEventListener("scroll", update, { passive: true });
+  thumb.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); thumb.setPointerCapture(e.pointerId); drag = { y: e.clientY, top: sc.scrollTop }; tr.classList.add("is-drag"); paint(); });
+  thumb.addEventListener("pointermove", (e) => {
+    if (!drag) return; const { ch, sh, th } = geo(); const span = ch - th; if (span <= 0) return;
+    sc.scrollTop = Math.max(0, Math.min(sh - ch, drag.top + ((e.clientY - drag.y) / span) * (sh - ch)));
+    if (!raf) raf = requestAnimationFrame(paint);
+  });
+  const end = () => { drag = null; tr.classList.remove("is-drag"); };
+  thumb.addEventListener("pointerup", end); thumb.addEventListener("pointercancel", end); thumb.addEventListener("lostpointercapture", end);
+  return (sc._fs = { update, labelAt });
+}
+// PageUp / PageDown / Home / End scroll the current list (not while typing, in the player, or in a sheet)
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+  const k = e.key; if (k !== "PageUp" && k !== "PageDown" && k !== "Home" && k !== "End") return;
+  if (!$("#player").hidden || !$("#sheet").hidden || $("#fGate")) return;
+  const tg = e.target; if (tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable || tg.id === "pBar")) return;
+  const sc = $("#view #sc"); if (!sc || sc.scrollHeight <= sc.clientHeight) return;
+  e.preventDefault();
+  if (k === "Home") sc.scrollTop = 0; else if (k === "End") sc.scrollTop = sc.scrollHeight;
+  else sc.scrollTop += (k === "PageDown" ? 1 : -1) * Math.round(sc.clientHeight * 0.9);
+});
 const monogram = (n) => esc(((n || "TV").replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean)[0] || "TV").slice(0, 6).toUpperCase());
 const tileImg = (o) => o.l ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(o.l)}" alt="" onerror="this.remove()">` : monogram(o.n);
 const star = (k) => `<button class="star${favs().includes(k) ? " is-on" : ""}" data-star="${esc(k)}" aria-label="Favorite" title="Favorite">${svg("fav")}</button>`;
@@ -388,11 +442,41 @@ function vGuide(v) {
   const mo = new MutationObserver(() => { if (!inn.contains(line)) inn.appendChild(line); }); mo.observe(inn, { childList: true });
   sc.scrollLeft = Math.max(0, nowX - chw - 60 * ppm);
 }
+
+// ---------- sort (movies + shows): the orders are built in the parse worker over the WHOLE catalog (D.ord), the page only indexes into them ----------
+const SORTS = [["recent", "Recently added", "Added"], ["title-asc", "Title A–Z", "A–Z"], ["title-desc", "Title Z–A", "Z–A"], ["year-new", "Year, newest first", "Newest"], ["year-old", "Year, oldest first", "Oldest"], ["genre", "Genre / category", "Genre"], ["rating", "Rating, highest first", "Rating"]];
+const SORT_V = 1; // bump to reset everyone's remembered sort
+const ordOf = (kind) => (D && D.ord && D.ord.v === 1 ? D.ord[kind === "movies" ? "m" : "s"] : null);
+const sortOk = (kind, id) => SORTS.some((s) => s[0] === id) && (id === "recent" || (!!ordOf(kind) && (id !== "rating" || !!ordOf(kind).rating)));
+function sortOf(kind) { const s = LS.get("vodsort", null); const id = s && s.v === SORT_V && s[kind === "movies" ? "m" : "s"]; return id && sortOk(kind, id) ? id : "recent"; }
+function setSort(kind, id) { const s = LS.get("vodsort", null); const cur = s && s.v === SORT_V ? s : { v: SORT_V }; cur[kind === "movies" ? "m" : "s"] = id; cur.v = SORT_V; LS.set("vodsort", cur); }
+function sortedView(kind, id) {
+  const list = kind === "movies" ? D.movies : D.shows, n = list.length, o = ordOf(kind);
+  const base = o && { "title-asc": o.title, "title-desc": o.title, "year-new": o.yearNew, "year-old": o.yearOld, genre: o.genre, rating: o.rating }[id];
+  if (!base) return { n, id: "recent", ix: (i) => i, at: (i) => list[i] };
+  const ix = id === "title-desc" ? (i) => base[n - 1 - i] : (i) => base[i];
+  return { n, id, ix, at: (i) => list[ix(i)] };
+}
+const yearOf = (o) => (o.y != null ? o.y : +((String(o.n || "").match(/[\s(]((?:19|20)\d{2})\)?\s*$/) || [])[1] || 0));
+const genreOf = (o) => String(o.g || "").replace(/^(?:movies?|films?|vod|series|shows?|tv)\s*[|:>\/-]+\s*/i, "").trim();
+function sortLabel(o, id, i, n) {
+  if (id === "title-asc" || id === "title-desc") { const c = String(o.n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; }
+  if (id === "year-new" || id === "year-old") return yearOf(o) || "No year";
+  if (id === "genre") return genreOf(o) || "Other";
+  if (id === "rating") return o.r ? o.r.toFixed(1) + " ★" : "Unrated";
+  return `${fmtN(i + 1)} / ${fmtN(n)}`;
+}
+function sortSheet() {
+  const kind = vodKind, cur = sortOf(kind);
+  const opts = SORTS.filter((s) => sortOk(kind, s[0]));
+  openSheet(`<div class="ct-h2" style="margin:0 0 8px">Sort ${kind}</div><div class="ctw-sortlist" role="radiogroup" aria-label="Sort ${kind}">${opts.map(([id, l]) => `<button class="ctw-sortopt${id === cur ? " is-on" : ""}" role="radio" aria-checked="${id === cur}" data-sortpick="${id}"><span>${l}</span>${id === cur ? svg("check") : ""}</button>`).join("")}</div><p class="note">Sorts the whole catalog, not just what is on screen. Year is read from the title, like “(2019)”, when the playlist has no year field. Rating shows only when the playlist carries one.</p>`);
+  const on = $("#sheet [aria-checked=true]"); if (on) on.focus();
+}
 function vVod(v) {
-  const list = vodKind === "movies" ? D.movies : D.shows;
-  v.innerHTML = `<div class="ctw-fade-x"><div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${fmtN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${fmtN(D.shows.length)}</button></div></div><div class="scroll" id="sc"></div>`;
-  if (!list.length) { $("#sc").innerHTML = emptyState("Nothing on demand", "This source has no " + vodKind + ".", "vod"); return; }
-  vlist($("#sc"), { count: list.length, render: (i, st) => vodTile(list[i], st), grid: { minW: innerWidth < 1024 ? 140 : 176, gap: innerWidth < 1024 ? 12 : 16, pad: innerWidth < 1024 ? 16 : 32, ratio: 1.5, extra: 44 } });
+  const id = sortOf(vodKind), view = sortedView(vodKind, id); const sl = SORTS.find((s) => s[0] === view.id);
+  v.innerHTML = `<div class="ctw-vodbar"><div class="ctw-fade-x"><div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${fmtN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${fmtN(D.shows.length)}</button></div></div><button class="ct-chip ctw-sort" data-sort="1" aria-haspopup="dialog" aria-label="Sort ${vodKind}: ${sl[1]}">${svg("sort")}<span class="ctw-sort-l">Sort: ${sl[1]}</span><span class="ctw-sort-s">${sl[2]}</span></button></div><div class="scroll" id="sc"></div>`;
+  if (!view.n) { $("#sc").innerHTML = emptyState("Nothing on demand", "This source has no " + vodKind + ".", "vod"); return; }
+  vlist($("#sc"), { count: view.n, render: (i, st) => vodTile(view.at(i), st), label: (i, n) => sortLabel(view.at(i), view.id, i, n), grid: { minW: innerWidth < 1024 ? 140 : 176, gap: innerWidth < 1024 ? 12 : 16, pad: innerWidth < 1024 ? 16 : 32, ratio: 1.5, extra: 44 } });
 }
 function sportsList() {
   const now = Date.now(); const rx = /\s(?:vs\.?|v\.?|@|at)\s/i;
@@ -630,11 +714,13 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- events ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-tab],[data-star],[data-cat],[data-vod],[data-k]"); if (!t) return;
+  const t = e.target.closest("[data-tab],[data-star],[data-cat],[data-vod],[data-sort],[data-sortpick],[data-k]"); if (!t) return;
   if (t.dataset.tab) return setTab(t.dataset.tab);
   if (t.dataset.star) { e.stopPropagation(); return toggleFav(t.dataset.star); }
   if (t.dataset.cat) { homeCat = t.dataset.cat; return render(); }
   if (t.dataset.vod) { vodKind = t.dataset.vod; return render(); }
+  if (t.dataset.sort) return sortSheet();
+  if (t.dataset.sortpick) { setSort(vodKind, t.dataset.sortpick); closeSheet(); render(); const b = $("[data-sort]"); if (b) b.focus({ preventScroll: true }); return; }
   if (t.dataset.k && !t.closest("#sheet")) openItem(t.dataset.k);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-k][role=button]") && $("#player").hidden) openItem(e.target.dataset.k); });
@@ -647,4 +733,4 @@ window.addEventListener("pagehide", saveProgress);
 initPlayer();
 if (storedGateOk()) { rememberGate(LS.get("gateTok", "")); afterGate(); }
 else renderGate();
-window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk, render };
+window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk, render, sortedView, sortOf, SORTS };

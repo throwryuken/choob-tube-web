@@ -54,18 +54,18 @@ async function parseM3u(url, headers) {
       let inQ = false, comma = -1;
       for (let i = 0; i < info.length; i++) { const c = info[i]; if (c === '"') inQ = !inQ; else if (c === "," && !inQ) { comma = i; break; } }
       const head = comma >= 0 ? info.slice(0, comma) : info; let name = comma >= 0 ? info.slice(comma + 1).trim() : "";
-      let id = "", tn = "", logo = "", group = "", type = ""; let m; attrRx.lastIndex = 0;
-      while ((m = attrRx.exec(head))) { const k = m[1].toLowerCase(), v = m[2]; if (k === "tvg-id") id = v; else if (k === "tvg-name") tn = v; else if (k === "tvg-logo") logo = v; else if (k === "group-title") group = unesc(v); else if (k === "tvg-type") type = v.toLowerCase(); }
+      let id = "", tn = "", logo = "", group = "", type = "", rate = 0; let m; attrRx.lastIndex = 0;
+      while ((m = attrRx.exec(head))) { const k = m[1].toLowerCase(), v = m[2]; if (k === "tvg-id") id = v; else if (k === "tvg-name") tn = v; else if (k === "tvg-logo") logo = v; else if (k === "group-title") group = unesc(v); else if (k === "tvg-type") type = v.toLowerCase(); else if (k === "rating" || k === "tvg-rating" || k === "vote_average") rate = Math.max(0, Math.min(10, parseFloat(v) || 0)); }
       name = unesc(name || tn); const u = line;
       if (!type) type = /\/movie\//i.test(u) ? "movie" : /\/series\//i.test(u) ? "series" : "live";
       const l = logo.startsWith("https:") ? logo : "";
       if (type === "movie") {
         const c = clean(name); const ym = c.match(yearRx); const y = ym ? +ym[1] : 0; const t = ym ? c.slice(0, ym.index).trim() : c;
-        movies.push({ k: "m:" + key(t) + ":" + y, n: t, y, g: group, l, u });
+        const mv = { k: "m:" + key(t) + ":" + y, n: t, y, g: group, l, u }; if (rate) mv.r = rate; movies.push(mv);
       } else if (type === "series") {
         const c = clean(name); const em = c.match(epRx);
         const sn = em ? em[1].replace(/[._]/g, " ").trim() : c; const sk = "s:" + key(sn);
-        let s = shows.get(sk); if (!s) shows.set(sk, s = { k: sk, n: sn, g: group, l, eps: [] });
+        let s = shows.get(sk); if (!s) shows.set(sk, s = { k: sk, n: sn, g: group, l, eps: [] }); if (rate && !s.r) s.r = rate;
         s.eps.push({ k: sk + ":" + (em ? +em[2] : 0) + ":" + (em ? +em[3] : s.eps.length + 1), n: c, s: em ? +em[2] : 0, e: em ? +em[3] : s.eps.length + 1, u });
       } else {
         const c = clean(name); const k = "l:" + key(c);
@@ -80,8 +80,31 @@ async function parseM3u(url, headers) {
   for (const s of shows.values()) s.eps.sort((a, b) => a.s - b.s || a.e - b.e);
   const liveArr = [...live.values()];
   liveArr.forEach((c, i) => (c.no = i + 1));
-  return { live: liveArr, movies, shows: [...shows.values()], entries: n };
+  const showArr = [...shows.values()];
+  return { live: liveArr, movies, shows: showArr, entries: n, ord: buildOrders(movies, showArr) };
 }
+
+
+// ---------- sort index (v1): permutations of the WHOLE catalog, built here so the page never sorts 15k items on its main thread ----------
+const ORD_V = 1;
+const coll = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+const tkey = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^[^A-Za-z0-9]+/, "");
+const yearOfName = (n) => { const m = String(n || "").match(yearRx); return m ? +m[1] : 0; };
+const genreKey = (g) => String(g || "").replace(/^(?:movies?|films?|vod|series|shows?|tv)\s*[|:>\/-]+\s*/i, "").trim();
+function orderOf(items, kind) {
+  const n = items.length, idx = new Int32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
+  const tk = items.map((o) => tkey(o.n)), yr = items.map((o) => (o.y != null ? o.y : yearOfName(o.n))), gk = items.map((o) => genreKey(o.g)), rt = items.map((o) => o.r || 0);
+  const byTitle = (a, b) => coll.compare(tk[a], tk[b]) || a - b;
+  const out = {};
+  const mk = (cmp) => Int32Array.from(idx).sort(cmp);
+  out.title = mk(byTitle);
+  out.yearNew = mk((a, b) => (!yr[a] - !yr[b]) || yr[b] - yr[a] || byTitle(a, b));      // unknown year always last
+  out.yearOld = mk((a, b) => (!yr[a] - !yr[b]) || yr[a] - yr[b] || byTitle(a, b));
+  out.genre = mk((a, b) => (!gk[a] - !gk[b]) || coll.compare(gk[a], gk[b]) || byTitle(a, b)); // no category last
+  if (rt.some((x) => x > 0)) out.rating = mk((a, b) => (!rt[a] - !rt[b]) || rt[b] - rt[a] || byTitle(a, b));
+  return out;
+}
+function buildOrders(movies, shows) { return { v: ORD_V, m: orderOf(movies), s: orderOf(shows) }; }
 
 const xt = (s) => { // XMLTV "20261207120000 +0000"
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/.exec(s || ""); if (!m) return 0;
@@ -137,6 +160,7 @@ onmessage = async (e) => {
   try {
     let result;
     if (cmd === "m3u") result = await parseM3u(e.data.url, e.data.headers);
+    else if (cmd === "index") result = buildOrders(e.data.movies || [], e.data.shows || []);
     else if (cmd === "epg") result = await parseEpg(e.data.url, e.data.headers, e.data.wanted, e.data.names);
     else if (cmd === "key") result = e.data.names.map((s) => key(clean(s)));
     postMessage({ type: "done", id, result });

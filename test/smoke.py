@@ -40,6 +40,114 @@ def scroll_last(pg, sel_item, label):
     pg.evaluate("const s=document.querySelector('#sc');s.scrollTop=s.scrollHeight"); pg.wait_for_timeout(300)
     pg.evaluate("const s=document.querySelector('#sc');s.scrollTop=s.scrollHeight"); pg.wait_for_timeout(300)
     return pg.evaluate(f"[...document.querySelectorAll('#sc {sel_item}')].map(e=>e.dataset.k)")
+
+CHECK_ORDER = """([kind,id])=>{const D=__ctw.D,v=__ctw.sortedView(kind,id),n=v.n,list=kind==='movies'?D.movies:D.shows;
+ if(n!==list.length)return 'length '+n+' vs '+list.length; const seen=new Uint8Array(n);
+ for(let i=0;i<n;i++){const j=v.ix(i); if(seen[j])return 'duplicate at '+i; seen[j]=1;}
+ const yr=o=>o.y!=null?o.y:+((String(o.n).match(/[\\s(]((?:19|20)\\d{2})\\)?\\s*$/)||[])[1]||0);
+ const tk=o=>String(o.n).replace(/^[^A-Za-z0-9]+/,''), gk=o=>String(o.g).replace(/^[^|]*\\|\\s*/,''); const col=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+ for(let i=1;i<n;i++){const a=v.at(i-1),b=v.at(i); let g=true;
+  if(id==='title-asc')g=col.compare(tk(a),tk(b))<=0; else if(id==='title-desc')g=col.compare(tk(a),tk(b))>=0;
+  else if(id==='year-new')g=yr(a)?(!yr(b)||yr(a)>=yr(b)):!yr(b); else if(id==='year-old')g=yr(a)?(!yr(b)||yr(a)<=yr(b)):!yr(b);
+  else if(id==='genre')g=col.compare(gk(a),gk(b))<=0; if(!g)return 'out of order at '+i;}
+ return 'ok';}"""
+FIRST_TILE = "(()=>{const sc=document.querySelector('#sc');const ts=[...sc.querySelectorAll('.tile')].map(e=>[parseFloat(e.style.top),e]);const top=Math.max(...ts.map(x=>x[0]).filter(y=>y<=sc.scrollTop+1));return ts.find(x=>x[0]===top)[1].querySelector('.tname').textContent})()"
+def pick_sort(pg, sid):
+    pg.click("[data-sort]"); pg.wait_for_selector("#sheet .ctw-sortopt", timeout=5000); pg.click(f"[data-sortpick={sid}]"); pg.wait_for_selector("#sc .tile", timeout=10000); pg.wait_for_timeout(250)
+def thumb_drag(pg, frac, hold=False):
+    b = pg.locator(".fs-thumb").bounding_box(); tr = pg.locator(".fs").bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    pg.mouse.move(x, y); pg.mouse.down()
+    target = tr["y"] + b["height"] / 2 + (tr["height"] - b["height"]) * frac
+    pg.mouse.move(x, target, steps=10); pg.wait_for_timeout(200)
+    if not hold: pg.mouse.up(); pg.wait_for_timeout(250)
+def sort_suite(pg, tag, w, h, shot):
+    ev = pg.evaluate
+    pg.evaluate("localStorage.removeItem('ctw.vodsort')"); tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile")
+    ok(f"{tag} sort control is visible on On Demand", pg.locator("[data-sort]").is_visible() and ev("document.querySelector('[data-sort]').getBoundingClientRect().right<=innerWidth"))
+    ok(f"{tag} default sort is Recently added (playlist order)", ev("__ctw.sortOf('movies')") == "recent")
+    pg.click("[data-sort]"); pg.wait_for_selector("#sheet .ctw-sortopt")
+    opts = pg.locator("#sheet .ctw-sortopt").all_inner_texts()
+    ok(f"{tag} sort sheet lists 6 options and no Rating (playlist has none)", len(opts) == 6 and not any("Rating" in o for o in opts), "; ".join(o.strip() for o in opts))
+    if shot: pg.screenshot(path=f"{SHOTS}/sort-sheet-{tag}.png")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    ok(f"{tag} Esc closes the sort sheet", ev("document.querySelector('#sheet').hidden"))
+    # every sort: whole-catalog order is a valid permutation and sorted; the last item is reachable with End
+    for kind, ids in (("movies", ["title-asc", "title-desc", "year-new", "year-old", "genre", "recent"]), ("shows", ["title-asc", "year-new"])):
+        if kind == "shows": pg.click("[data-vod=shows]"); pg.wait_for_selector("#sc .tile")
+        for sid in ids:
+            res = ev(CHECK_ORDER, [kind, sid]); ok(f"{tag} {kind} sort {sid}: full catalog order", res == "ok", res)
+            pick_sort(pg, sid)
+            first = ev(FIRST_TILE)
+            exp = ev("([k,i])=>{const v=__ctw.sortedView(k,i);return v.at(0).n}", [kind, sid])
+            ok(f"{tag} {kind} {sid}: first rendered item matches the index", first == exp, first[:40])
+            pg.keyboard.press("End"); pg.wait_for_timeout(450)
+            lastk = ev("([k,i])=>{const v=__ctw.sortedView(k,i);return v.at(v.n-1).k}", [kind, sid])
+            ok(f"{tag} {kind} {sid}: End reaches the very last item", pg.locator(f"#sc [data-k='{lastk}']").count() == 1)
+            pg.keyboard.press("Home"); pg.wait_for_timeout(250)
+        if kind == "shows": pg.click("[data-vod=movies]"); pg.wait_for_selector("#sc .tile")
+    # spot checks with known synthetic data
+    pick_sort(pg, "title-asc"); ok(f"{tag} Title A-Z starts at A", ev(FIRST_TILE).startswith("Apex"), ev(FIRST_TILE)[:30])
+    pick_sort(pg, "title-desc"); ok(f"{tag} Title Z-A starts at Z", ev(FIRST_TILE).startswith("Zephyr"))
+    pick_sort(pg, "year-new"); ok(f"{tag} Year newest first starts at 2024", "2024" in ev("document.querySelector('#sc .tile .tmeta').textContent"))
+    pick_sort(pg, "year-old"); ok(f"{tag} Year oldest first starts at 1980", "1980" in ev("document.querySelector('#sc .tile .tmeta').textContent"))
+    pick_sort(pg, "genre"); ok(f"{tag} Genre sort starts at Action", ev("__ctw.sortedView('movies','genre').at(0).g").endswith("Action"))
+    # fast scroll: drag the thumb (mouse)
+    pick_sort(pg, "title-asc")
+    ok(f"{tag} fast-scroll thumb is visible", pg.locator(".fs-thumb").is_visible())
+    thumb_drag(pg, 0.5, hold=True)
+    bt = pg.locator(".fs-bubble").inner_text(); st = ev("document.querySelector('#sc').scrollTop/(document.querySelector('#sc').scrollHeight-document.querySelector('#sc').clientHeight)")
+    ok(f"{tag} thumb drag to the middle scrolls ~50%", 0.4 < st < 0.6, f"{st:.2f}")
+    ok(f"{tag} bubble shows a letter while dragging", len(bt) == 1 and bt.isalpha(), repr(bt))
+    ft = ev(FIRST_TILE); ok(f"{tag} bubble letter matches the first visible title", ft.lstrip()[:1].upper() == bt, f"{bt} vs {ft[:20]}")
+    if shot: pg.screenshot(path=f"{SHOTS}/fastscroll-bubble-{tag}.png")
+    pg.mouse.up(); pg.wait_for_timeout(250)
+    ok(f"{tag} bubble hides after release", pg.locator(".fs-bubble").is_hidden())
+    thumb_drag(pg, 1.0, hold=True); bt = pg.locator(".fs-bubble").inner_text(); pg.mouse.up(); pg.wait_for_timeout(300)
+    lastk = ev("(()=>{const v=__ctw.sortedView('movies','title-asc');return v.at(v.n-1).k})()")
+    ok(f"{tag} thumb dragged to the bottom reaches the last item", pg.locator(f"#sc [data-k='{lastk}']").count() == 1 and ev("(()=>{const s=document.querySelector('#sc');return s.scrollTop>=s.scrollHeight-s.clientHeight-2})()"), f"bubble {bt!r}")
+    thumb_drag(pg, 0.0); ok(f"{tag} thumb dragged to the top returns to the first item", ev("document.querySelector('#sc').scrollTop") < 2)
+    # year bubble
+    pick_sort(pg, "year-new"); thumb_drag(pg, 0.5, hold=True); bt = pg.locator(".fs-bubble").inner_text(); pg.mouse.up()
+    ok(f"{tag} bubble shows a year on a year sort", bt.isdigit() and 1980 <= int(bt) <= 2024, repr(bt))
+    # precise scroll is untouched: wheel moves a small amount
+    pg.evaluate("document.querySelector('#sc').scrollTop=0"); pg.mouse.move(w / 2, h / 2); pg.mouse.wheel(0, 120); pg.wait_for_timeout(250)
+    ok(f"{tag} wheel still scrolls precisely", 0 < ev("document.querySelector('#sc').scrollTop") <= 200)
+    # keyboard: PageDown / PageUp / End / Home
+    pg.evaluate("document.querySelector('#sc').scrollTop=0"); pg.evaluate("document.activeElement&&document.activeElement.blur()")
+    pg.keyboard.press("PageDown"); pg.wait_for_timeout(200); a = ev("document.querySelector('#sc').scrollTop"); ch = ev("document.querySelector('#sc').clientHeight")
+    ok(f"{tag} PageDown scrolls about one page", 0.7 * ch < a < 1.1 * ch, f"{a:.0f} of {ch}")
+    pg.keyboard.press("PageUp"); pg.wait_for_timeout(200); ok(f"{tag} PageUp scrolls back", ev("document.querySelector('#sc').scrollTop") < 2)
+    pg.keyboard.press("End"); pg.wait_for_timeout(300); ok(f"{tag} End goes to the bottom", ev("(()=>{const s=document.querySelector('#sc');return s.scrollTop>=s.scrollHeight-s.clientHeight-2})()"))
+    pg.keyboard.press("Home"); pg.wait_for_timeout(300); ok(f"{tag} Home goes to the top", ev("document.querySelector('#sc').scrollTop") < 2)
+    # persistence + fallback
+    pick_sort(pg, "year-old"); pg.click("[data-vod=shows]"); pick_sort(pg, "title-desc")
+    pg.reload(); pg.wait_for_function("window.__ctw.D && window.__ctw.D.live.length>0", timeout=60000); pg.wait_for_selector("#sc .tile", timeout=15000)
+    ok(f"{tag} sort is remembered across reload (movies + shows kept separately)", ev("[__ctw.sortOf('movies'),__ctw.sortOf('shows')]") == ["year-old", "title-desc"], str(ev("[__ctw.sortOf('movies'),__ctw.sortOf('shows')]")))
+    for bad, name in (('{"v":0,"m":"year-old"}', "old version key"), ('{"v":1,"m":"bogus"}', "unknown sort id"), ('{"v":1,"m":"rating"}', "rating without data"), ("not json", "corrupt value")):
+        pg.evaluate("v=>localStorage.setItem('ctw.vodsort',v)", bad); pg.reload(); pg.wait_for_function("window.__ctw.D && window.__ctw.D.live.length>0", timeout=60000)
+        ok(f"{tag} sort falls back to Recently added: {name}", ev("__ctw.sortOf('movies')") == "recent")
+    pg.evaluate("localStorage.removeItem('ctw.vodsort')"); pg.reload(); pg.wait_for_function("window.__ctw.D && window.__ctw.D.live.length>0", timeout=60000)
+    # other long lists also get the thumb
+    for t_ in ("home", "search"):
+        tab(pg, t_)
+        if t_ == "search": pg.fill("#q", "test movie"); pg.wait_for_timeout(500)
+        ok(f"{tag} {t_} list has the fast-scroll thumb", pg.locator(".fs-thumb").is_visible())
+
+def touch_drag(pg, tag):
+    cdp = pg.context.new_cdp_session(pg); cdp.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 1})
+    tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile"); pick_sort(pg, "title-asc")
+    b = pg.locator(".fs-thumb").bounding_box(); tr = pg.locator(".fs").bounding_box(); x = b["x"] + b["width"] - 6; y0 = b["y"] + b["height"] / 2
+    y1 = tr["y"] + b["height"] / 2 + (tr["height"] - b["height"]) * 0.5
+    tp = lambda ty, y: cdp.send("Input.dispatchTouchEvent", {"type": ty, "touchPoints": [{"x": x, "y": y}] if ty != "touchEnd" else []})
+    tp("touchStart", y0)
+    for i in range(1, 9): tp("touchMove", y0 + (y1 - y0) * i / 8)
+    pg.wait_for_timeout(200); bt = pg.locator(".fs-bubble").inner_text(); vis = pg.locator(".fs-bubble").is_visible()
+    pg.screenshot(path=f"{SHOTS}/fastscroll-bubble-touch-{tag}.png"); tp("touchEnd", y1); pg.wait_for_timeout(250)
+    st = pg.evaluate("(()=>{const s=document.querySelector('#sc');return s.scrollTop/(s.scrollHeight-s.clientHeight)})()")
+    ok(f"{tag} touch drag on the thumb scrolls ~50% and shows the bubble", 0.4 < st < 0.6 and vis and len(bt) == 1, f"{st:.2f} {bt!r}")
+    cdp.send("Emulation.setTouchEmulationEnabled", {"enabled": False}); pg.evaluate("localStorage.removeItem('ctw.vodsort')"); pg.reload(); pg.wait_for_function("window.__ctw.D && window.__ctw.D.live.length>0", timeout=60000)
+
 def run():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -94,6 +202,8 @@ def run():
                 ok(f"{tag} Guide reaches last channel", last in keys)
                 tab(pg, "search"); pg.fill("#q", "test movie"); pg.wait_for_timeout(600); keys = scroll_last(pg, ".row", "search")
                 ok(f"{tag} Search results reach the end (2000 cap shown)", len(keys) > 0 and pg.evaluate("document.querySelector('#sc .vinner').style.height") == f"{2000*72}px")
+            if w in (360, 1280): sort_suite(pg, tag, w, h, True)
+            if w == 360: touch_drag(pg, tag)
             if w == 1280:
                 # favorites isolation across sources (backend KV may already hold a leftover default favorite)
                 tab(pg, "home"); before = pg.evaluate("__ctw.favs('default')"); pg.locator("#sc .star:not(.is-on)").first.click(); pg.wait_for_timeout(200); fk = pg.evaluate("__ctw.favs('default')")
@@ -155,6 +265,10 @@ def run():
                         ok(f"{etag} tab {tn} renders with pill/refresh/gear", pg.locator(f"#view {sel.split(',')[0]}").count() + pg.locator(f"#view {sel.split(',')[-1]}").count() > 0 and top)
                         if tn in ("home", "guide", "ondemand", "sports"):
                             pg.screenshot(path=f"{SHOTS}/{tn}-{etag}.png")
+                    tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile")
+                    ok(f"{etag} sort chip fits and thumb shows", pg.evaluate("(()=>{const b=document.querySelector('[data-sort]').getBoundingClientRect();return b.width>0&&b.right<=innerWidth&&b.left>=0})()") and pg.locator(".fs-thumb").is_visible())
+                    if ew in (390, 1440): pg.screenshot(path=f"{SHOTS}/sort-bar-{etag}.png")
+                    if ew == 390: touch_drag(pg, etag)
                     if ew in (390, 1440):
                         tab(pg, "search"); pg.fill("#q", "Test Movie 00002"); pg.wait_for_timeout(500); pg.click("#sc .row >> nth=0")
                         try:

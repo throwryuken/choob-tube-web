@@ -258,3 +258,27 @@
 .ctw-events .row .star{position:absolute;top:4px;right:4px}
 .ctw-events .nowbar{max-width:none}
 @media (max-width:359px){.ctw-pin{gap:6px}.ctw-pin-cell{width:44px;height:56px}}
+
+/* ---------- v0.2.0: sort control + fast-scroll thumb ---------- */
+#view{position:relative}
+.ctw-vodbar{display:flex;align-items:center;gap:var(--sp-2);flex:none;padding-right:var(--ctw-gutter,16px)}
+.ctw-vodbar .ctw-fade-x{flex:1;min-width:0}
+.ctw-sort{flex:none;display:inline-flex;align-items:center;gap:6px}
+.ctw-sort .ms{font-size:20px}
+.ctw-sort-l{display:none}
+@media (min-width:600px){.ctw-sort-l{display:inline}.ctw-sort-s{display:none}}
+.ctw-sortlist{display:flex;flex-direction:column;gap:4px}
+.ctw-sortopt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 16px;border-radius:var(--ct-radius-sm);background:var(--ct-surface-2);border:1px solid var(--ct-line);color:var(--ct-text);font:600 var(--fs-title)/var(--lh-title) var(--ct-font);text-align:left}
+.ctw-sortopt.is-on{border-color:var(--ct-phosphor);color:var(--ct-phosphor)}
+.ctw-sortopt .ms{font-size:24px}
+.fs-on{scrollbar-width:none}
+.fs-on::-webkit-scrollbar{display:none}
+.fs{position:absolute;right:0;width:24px;z-index:3;pointer-events:none}
+.fs[hidden]{display:none}
+.fs-thumb{position:absolute;top:0;right:0;width:24px;min-height:48px;pointer-events:auto;touch-action:none;cursor:grab;will-change:transform}
+.fs-thumb::before{content:"";position:absolute;top:2px;bottom:2px;right:4px;width:6px;border-radius:3px;background:var(--ct-phosphor);opacity:.45;transition:opacity var(--ct-dur,120ms),width var(--ct-dur,120ms)}
+.fs-thumb:hover::before,.fs.is-drag .fs-thumb::before{opacity:1;width:10px;right:2px;box-shadow:var(--ct-glow-sm)}
+.fs.is-drag .fs-thumb{cursor:grabbing}
+@media (pointer:coarse){.fs-thumb::before{width:8px;opacity:.6}}
+.fs-bubble{position:absolute;top:0;right:36px;display:none;min-width:48px;max-width:220px;height:40px;padding:0 14px;border-radius:12px;background:var(--ct-surface-2);border:1.5px solid var(--ct-phosphor);box-shadow:var(--ct-glow-sm);color:var(--ct-phosphor);font:700 20px/37px var(--ct-font-mono);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.fs.is-drag .fs-bubble{display:block}

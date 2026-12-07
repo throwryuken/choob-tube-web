@@ -20,13 +20,19 @@ for i in range(n_live_base):
     lines += [f'#EXTINF:-1 tvg-id="{tid}" tvg-name="{name}" tvg-logo="" group-title="{g}",US: {name} HD', url]
     if i % 3 == 0:  # duplicate feeds that merge into one channel
         lines += [f'#EXTINF:-1 tvg-id="{tid}" tvg-name="{name}" group-title="{g}",US: {name} FHD', url]
-for i in range(15000):
-    lines += [f'#EXTINF:-1 tvg-type="movie" tvg-logo="" group-title="Movies | Action",Test Movie {i:05d} ({1980 + i % 45})', f"{HOST}/media/movie.mp4?m={i}"]
+WORDS = ["Apex", "Bravo", "Comet", "Delta", "Echo", "Foxtrot", "Gamma", "Helix", "Indigo", "Jupiter", "Kilo", "Lima", "Metro", "Nova", "Omega", "Pixel", "Quartz", "Radar", "Sigma", "Tango", "Ultra", "Vortex", "Willow", "Xenon", "Yonder", "Zephyr"]
+MGEN = ["Action", "Comedy", "Drama", "Horror", "Sci-Fi"]
+for i in range(15000):   # varied first letters, genres and years (every 13th has no year) so the sort tests are meaningful
+    pre = "" if i < 100 else WORDS[(i * 7) % 26] + " "
+    yr = "" if i % 13 == 5 else f" ({1980 + i % 45})"
+    lines += [f'#EXTINF:-1 tvg-type="movie" tvg-logo="" group-title="Movies | {MGEN[i % 5]}",{pre}Test Movie {i:05d}{yr}', f"{HOST}/media/movie.mp4?m={i}"]
 shows = 0
 while len(lines) // 2 < 33000:
     for s in range(1, 3):
         for e in range(1, 5):
-            lines += [f'#EXTINF:-1 tvg-type="series" group-title="Series | Drama",Test Show {shows:04d} S{s:02d}E{e:02d}', f"{HOST}/media/movie.mp4?s={shows}&e={s}{e}"]
+            spre = "" if shows < 20 else WORDS[(shows * 5) % 26] + " "
+            syr = f" ({1990 + shows % 33})" if shows % 4 else ""
+            lines += [f'#EXTINF:-1 tvg-type="series" group-title="Series | {["Drama", "Comedy", "Crime"][shows % 3]}",{spre}Test Show {shows:04d}{syr} S{s:02d}E{e:02d}', f"{HOST}/media/movie.mp4?s={shows}&e={s}{e}"]
     shows += 1
 open(OUT + "/list.m3u", "w").write("\n".join(lines) + "\n")
 x = ["#EXTM3U"] + sum([[f'#EXTINF:-1 tvg-id="adult{i}" group-title="XXX | Adult",XXX Adult {i:03d}', f"{HOST}/media/live.ts?x={i}"] for i in range(200)], [])
