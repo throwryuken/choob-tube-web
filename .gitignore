@@ -1,0 +1,6 @@
+test/fixtures-out/
+node_modules/
+*.log
+.dev.vars
+test/.run/
+.sitepath
