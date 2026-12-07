@@ -10,11 +10,12 @@
 <link rel="icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="tokens-web.css">
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <img class="logo" src="assets/ct_logo_wordmark.svg" alt="CHOOB TUBE" width="101" height="38">
+    <picture><source media="(max-width:399px)" srcset="assets/ct_logo_diamond@2x.png"><img class="logo" src="assets/ct_logo_lockup@3x.png" width="144" height="40" alt="CHOOB TUBE"></picture>
     <nav id="tabsWide" class="tabs" aria-label="Sections"></nav>
     <div class="topctl">
       <button id="srcPill" class="pill" aria-haspopup="menu" title="Switch source"><span class="dot"></span><span id="srcName">Source</span></button>
@@ -32,9 +33,9 @@
   <div id="pOverlay">
     <div class="ptop"><button id="pClose" class="ct-icon-btn" aria-label="Close player" title="Close (Esc)"></button><div class="ptitle"><div id="pTitle"></div><div id="pSub"></div></div><button id="pFav" class="ct-icon-btn" aria-label="Favorite" title="Favorite"></button></div>
     <div class="pmid">
-      <button id="pBack" class="tbtn side" aria-label="Back 30 seconds" title="Back 30 s (J)"></button>
+      <button id="pBack" class="tbtn side" aria-label="Back 30 seconds" title="Back 30 s (J)"><span class="ctw-n30" aria-hidden="true">30</span></button>
       <button id="pPlay" class="tbtn main" aria-label="Play or pause" title="Play/pause (Space)"></button>
-      <button id="pFwd" class="tbtn side" aria-label="Forward 30 seconds" title="Forward 30 s (L)"></button>
+      <button id="pFwd" class="tbtn side fwd" aria-label="Forward 30 seconds" title="Forward 30 s (L)"><span class="ctw-n30" aria-hidden="true">30</span></button>
     </div>
     <div class="pbot">
       <div id="pBar" class="bar" role="slider" aria-label="Seek" tabindex="0"><div id="pBuf" class="buf"></div><div id="pFill" class="fill"></div><div id="pKnob" class="knob"></div><div id="pTip" class="tip" hidden></div></div>

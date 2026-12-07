@@ -31,11 +31,21 @@ CHUNK = 64 * 1024
 HLS_MAX = 4 * 1024 * 1024
 PASS_HEADERS = ("content-type", "content-length", "content-range", "accept-ranges", "last-modified", "etag")
 
+_LOG_FP = None
 def log(msg: str) -> None:
     # path-only messages, never URLs
     ts = time.strftime("%Y-%m-%d %H:%M:%S")
-    sys.stderr.write(f"{ts} {msg}\n")
-    sys.stderr.flush()
+    line = f"{ts} {msg}\n"
+    try:
+        sys.stderr.write(line); sys.stderr.flush()
+    except Exception:
+        pass
+    global _LOG_FP
+    if _LOG_FP:
+        try:
+            _LOG_FP.write(line); _LOG_FP.flush()
+        except Exception:
+            pass
 
 def b64u_enc(s: str) -> str:
     return base64.urlsafe_b64encode(s.encode("utf-8")).decode("ascii").rstrip("=")
@@ -93,7 +103,7 @@ def dpapi_unprotect(blob: bytes) -> bytes:
 def load_json(path: Path, default=None):
     if not path.exists():
         return default
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 def load_secrets(here: Path) -> dict:
     dp, js = here / "secrets.dpapi", here / "secrets.json"
@@ -136,14 +146,35 @@ class Relay:
         return (k.encode() if isinstance(k, str) else k) or b"dev-only-not-for-prod"
 
     def m3u(self) -> str:
-        return str(self.sec.get("m3u_url") or "")
+        return str(self.sec.get("m3u_url") or self.sec.get("m3u_path") or "")
+
+    def _local_path(self, target: str):
+        if not target:
+            return None
+        if target.startswith("file:"):
+            from urllib.parse import unquote
+            p = Path(unquote(urlparse(target).path))
+            return p if p.is_file() else None
+        p = Path(target)
+        if p.is_file():
+            return p
+        return None
+
 
     def epg(self) -> str:
         return str(self.sec.get("epg_url") or "")
 
     def allowed_hosts(self) -> set[str]:
         out = set()
-        for u in (self.m3u(), self.epg()):
+        urls = [self.m3u(), self.epg(), str(self.sec.get("stream_base_url") or "")]
+        for extra in self.sec.get("allow_hosts") or []:
+            if isinstance(extra, str) and extra:
+                # hostname or URL
+                if is_http_url(extra):
+                    urls.append(extra)
+                else:
+                    out.add(extra)
+        for u in urls:
             if is_http_url(u):
                 out.add(urlparse(u).hostname or "")
         return {h for h in out if h}
@@ -370,7 +401,17 @@ class Handler(BaseHTTPRequestHandler):
         target = REL.epg() if which == "epg" else REL.m3u() if which == "m3u" else ""
         if not target:
             return self._err(404, "not configured", start)
+        local = REL._local_path(target)
+        if local:
+            return self._send_local(local, start)
         return self._upstream(target, start, rewrite_hls=False)
+
+    def _send_local(self, path: Path, start: float):
+        data = path.read_bytes()
+        ext = path.suffix.lower()
+        ct = "application/xml; charset=utf-8" if ext in (".xml", ".gz") else "audio/x-mpegurl; charset=utf-8"
+        h = cors(self, {"content-type": ct, "content-length": str(len(data))})
+        self._send(200, data, h, start)
 
     def _proxy_stream(self, start):
         if not self._auth():
@@ -389,7 +430,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._upstream(target, start, rewrite_hls=True, tok=(qs.get("t") or [""])[0])
 
     def _upstream(self, target: str, start: float, rewrite_hls: bool, tok: str = ""):
-        headers = {"User-Agent": self.headers.get("user-agent") or "CHOOB-TUBE-web-relay"}
+        # Always use a browser UA upstream. Do not forward Python-urllib / test client UAs (providers reject them).
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
         rng = self.headers.get("range")
         if rng:
             headers["Range"] = rng
@@ -505,7 +547,17 @@ def main(argv=None):
     ap.add_argument("--dir", default=str(HERE), help="directory with config.json / secrets / site/")
     args = ap.parse_args(argv)
     here = Path(args.dir).resolve()
-    REL = Relay(here, lan=args.lan)
+    global _LOG_FP
+    try:
+        _LOG_FP = open(here / "relay.log", "a", encoding="utf-8")
+    except Exception:
+        _LOG_FP = None
+    try:
+        REL = Relay(here, lan=args.lan)
+    except Exception as e:
+        # never log the exception text if it might contain a URL; type + generic message only
+        log(f"failed to start ({type(e).__name__})")
+        raise
     if args.port:
         REL.port = args.port
     if not REL.pin or not REL.m3u():

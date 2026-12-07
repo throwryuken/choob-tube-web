@@ -1,0 +1,246 @@
+/* CHOOB TUBE WEB tokens + overrides v1.0 "Channel 62 Phosphor / web" (2026-12-07, Art Director).
+   EXTENDS tokens v2.0 (art-pass-v1/tokens.css == docs/<site>/tokens.css). Every --ct-* name is unchanged;
+   web-only tokens use the --ctw-* prefix. CSS, markup and class names only: no app logic.
+   LOAD ORDER (index.html):  tokens.css  ->  app.css  ->  tokens-web.css   (this file overrides app.css by order)
+   Breakpoints (viewport px, BEFORE the zoom; media queries can't read custom properties, so they are literals):
+     xs   <600    phone          bottom nav, gutter 16, 1-col lists
+     sm   600-1023 tablet        bottom nav, gutter 24, 1-col lists capped at 720
+     md   1024-1279 small laptop top nav (labels only), gutter 32, card grids
+     lg   >=1280  desktop        top nav (icon + label), gutter 32, card grids, content max 1600
+     zoom 1.5 at >=2400 and 2 at >=3400 (app.css:135-140) stays; after zoom the CSS width is 1600-1920,
+     so 1440p/4K get the lg layout at 1.5x/2x.
+   New colours (AA math in fixes.md section B; every one is checked):
+     --ctw-field-border #626A7D   3.63:1 on bg, 3.40 on surface, 3.11 on surface-2 (WCAG 1.4.11 needs 3:1)
+     --ctw-phosphor-hover #65ECF4 (= phosphor-hot 25% over phosphor) on-phosphor text 13.50:1
+     --ctw-transport-bg rgba(10,11,15,.88)  worst case over a white frame = #27282C: text 12.24, phosphor 9.66 */
+
+:root{
+  /* layout */
+  --ctw-max:1600px;            /* max content width (CSS px, after zoom) */
+  --ctw-gutter:16px;           /* 16 xs / 24 sm / 32 md+ */
+  --ctw-topbar-h:56px;         /* 56 phone, 64 md+ */
+  --ctw-bottomnav-h:64px;
+  --ctw-grid-gap:12px;         /* 12 phone, 16 md+ */
+  /* grid minimums (feed vlist grid.minW; cell width = (W - (cols-1)*gap)/cols, cols = floor((W+gap)/(min+gap))) */
+  --ctw-chan-min:400px;  --ctw-chan-h:88px;    /* channel cards (Home, Sports rest, Favorites, Search) */
+  --ctw-event-min:320px; --ctw-event-h:120px;  /* Sports live-now event cards */
+  --ctw-poster-min:176px;                      /* On Demand 2:3 posters (phone 140) */
+  --ctw-rail-card-w:296px; --ctw-rail-card-h:88px; /* Home Favorites rail */
+  /* colour additions */
+  --ctw-field-border:#626A7D;
+  --ctw-phosphor-hover:#65ECF4;
+  --ctw-transport-bg:rgba(10,11,15,.88);
+  --ctw-hover-bg:var(--ct-surface-2);          /* rows, cards, icon buttons on hover */
+  --ctw-hover-border:var(--ct-phosphor-deep);  /* card border on hover (3.33:1 on bg) */
+  --ctw-press-bg:var(--ct-phosphor-tint);
+  /* player */
+  --ctw-seek-hit:44px; --ctw-seek-track:4px; --ctw-seek-track-hover:6px; --ctw-seek-knob:14px; --ctw-seek-knob-focus:18px;
+  --ctw-vol-w:96px;
+  --ctw-overlay-hide:3500ms;   /* = --ct-overlay-hide; app.js wake() already uses 3500 */
+  --ctw-dur-hover:120ms;
+}
+@media (min-width:600px){:root{--ctw-gutter:24px}}
+@media (min-width:1024px){
+  :root{--ctw-gutter:32px;--ctw-topbar-h:64px;--ctw-grid-gap:16px;--ct-safe-x:var(--ctw-gutter);
+    /* desktop type ramp (min 12 anywhere; body 15 on desktop) */
+    --fs-display:32px;--lh-display:40px;--fs-h1:24px;--lh-h1:32px;--fs-h2:15px;--lh-h2:20px;
+    --fs-title:16px;--lh-title:22px;--fs-body:15px;--lh-body:22px;--fs-meta:14px;--lh-meta:20px;
+    --fs-label:13px;--lh-label:16px}
+}
+
+/* ---------- 1. Global: scanlines off the UI (style-guide §4 bans them over text, logos, posters) ---------- */
+#app::after{content:none}
+#app{background:var(--ct-vignette),var(--ct-bg)} /* vignette as a background layer: never drawn over text */
+
+/* ---------- 2. Content width: one centred column, guide is the only full-bleed screen ---------- */
+#view{width:100%;max-width:calc(var(--ctw-max) + 2 * var(--ctw-gutter));margin-inline:auto}
+#view:has(> .guide){max-width:none}
+#top,#status{padding-inline:max(var(--ctw-gutter),calc((100% - var(--ctw-max)) / 2))}
+@media (min-width:600px) and (max-width:1023px){#view{max-width:calc(720px + 2 * var(--ctw-gutter))}}
+
+/* ---------- 3. Top bar + logo (lockup, Jacob's pick #3) ---------- */
+#top{min-height:var(--ctw-topbar-h);gap:var(--sp-5)}
+#top .logo{height:40px;width:144px;filter:none;flex:none}      /* <img src=ct_logo_lockup@3x.png width=144 height=40> */
+@media (max-width:399px){#top .logo{width:40px;height:40px}}   /* markup: <picture> swaps to ct_logo_diamond@2x.png (fallback #1) */
+#status{font:var(--fs-label)/var(--lh-label) var(--ct-font-mono);color:var(--ct-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:6px}
+#status.is-err{color:var(--ct-error)}
+
+/* ---------- 4. Navigation: bottom nav <1024, top nav >=1024. No rail. ---------- */
+.tab{font:600 12px/16px var(--ct-font);text-transform:none;letter-spacing:0;white-space:nowrap;position:relative}
+#tabsBottom .tab{min-height:var(--ctw-bottomnav-h)}
+#tabsBottom .tab.is-on::before{content:"";position:absolute;top:0;left:50%;width:24px;height:3px;margin-left:-12px;border-radius:0 0 2px 2px;background:var(--ct-phosphor);box-shadow:var(--ct-glow-sm)}
+@media (max-width:379px){ /* style-guide §6: below 380 only the active tab shows its label; keep the name for screen readers */
+  #tabsBottom .tab:not(.is-on) > span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@media (min-width:1024px){
+  #tabsWide{display:flex;gap:var(--sp-1);margin-left:0}
+  #tabsBottom{display:none}
+  #tabsWide .tab{flex:none;flex-direction:row;min-height:44px;min-width:0;padding:0 14px;gap:var(--sp-2);border-radius:var(--ct-pill);font:600 14px/20px var(--ct-font);color:var(--ct-muted)}
+  #tabsWide .tab svg{width:20px;height:20px}
+  #tabsWide .tab.is-on{background:var(--ct-phosphor-tint);color:var(--ct-phosphor);text-shadow:none}
+  #tabsWide .tab.is-on::after{content:"";position:absolute;left:14px;right:14px;bottom:-10px;height:2px;border-radius:1px;background:var(--ct-phosphor);box-shadow:var(--ct-glow-sm)}
+  .pill{max-width:200px}
+}
+@media (min-width:1024px) and (max-width:1279px){#tabsWide .tab svg{display:none}#tabsWide .tab{padding:0 12px}.pill{max-width:140px}}
+
+/* ---------- 5. Interaction states: hover (mouse only), focus-visible (ONE ring), active, disabled ---------- */
+:where(button,[role=button],[tabindex],input,select,a){transition:background-color var(--ctw-dur-hover) var(--ct-ease),border-color var(--ctw-dur-hover) var(--ct-ease),color var(--ctw-dur-hover) var(--ct-ease),transform var(--ct-dur) var(--ct-ease),box-shadow var(--ct-dur) var(--ct-ease)}
+/* focus: the only focus style in the app. 2px bg gap + 2px phosphor + 16px glow, follows the element radius */
+:focus-visible{outline:2px solid transparent;outline-offset:2px;box-shadow:var(--ct-focus-ring)}
+:focus:not(:focus-visible){box-shadow:none}
+.ct-btn--primary:focus-visible{box-shadow:var(--ct-focus-ring)}
+@media (hover:hover) and (pointer:fine){
+  .ct-btn--primary:hover{background:var(--ctw-phosphor-hover)}
+  .ct-btn--secondary:hover{background:var(--ct-phosphor-tint)}
+  .ct-btn--ghost:hover{background:var(--ct-surface-2)}
+  .ct-icon-btn:hover,.star:hover{background:var(--ctw-hover-bg)}
+  .star:not(.is-on):hover{color:var(--ct-amber)}
+  .ct-chip:not(.is-selected):hover{border-color:var(--ctw-hover-border);background:var(--ct-surface-2)}
+  .pill:hover{border-color:var(--ct-phosphor)}
+  #tabsWide .tab:not(.is-on):hover,#tabsBottom .tab:not(.is-on):hover{color:var(--ct-text);background:var(--ct-surface-2)}
+  .row:hover{background:var(--ctw-hover-bg)}
+  .ctw-cards .row:hover,.card:hover{border-color:var(--ctw-hover-border);background:var(--ctw-hover-bg)}
+  .tile:hover{background:var(--ct-surface)} .tile:hover .tart{border-color:var(--ctw-hover-border)}
+  .gp:hover{border-color:var(--ct-phosphor)}
+}
+.ct-btn:active:not(:disabled){transform:scale(.97)}
+.ct-btn--primary:active{background:var(--ct-phosphor-press);box-shadow:none}
+.ct-icon-btn:active,.star:active,.row:active,.card:active,.ctw-cards .row:active{background:var(--ctw-press-bg)}
+.tile:active .tart,.card:active{transform:scale(.98)}
+.ct-btn:disabled,.ct-btn[aria-disabled=true]{cursor:not-allowed;transform:none}
+.ct-icon-btn:disabled,.ct-chip:disabled{color:var(--ct-disabled-text);background:transparent;cursor:not-allowed}
+/* hit areas: 44px min with a mouse, 48 with touch, without changing the 36px visuals */
+.ct-chip,.pill{position:relative}
+.ct-chip::after,.pill::after{content:"";position:absolute;inset:-6px 0}
+
+/* ---------- 6. Lists and grids ---------- */
+.rno{font:var(--fs-label) var(--ct-font-mono)}
+@media (max-width:599px){.rno{display:none}.mono-tile{width:48px;height:36px}.row{gap:var(--sp-3)}}
+/* channel cards: add class "ctw-cards" to #sc when vlist runs in grid mode (md+). Values in desktop-direction.md §3 */
+#sc.ctw-cards,#sc.ctw-events{padding-top:6px} /* room for the focus ring on row 1 */
+.ctw-cards .row{border:1px solid var(--ct-line);border-radius:var(--ct-radius);background:var(--ct-surface);padding:0 var(--sp-2) 0 var(--sp-4);gap:var(--sp-3)}
+.ctw-cards .rno{width:32px}
+.ctw-cards .mono-tile{width:64px;height:48px}
+.ctw-cards .nowbar{max-width:none}
+.ctw-cards .rsub{font-size:var(--fs-meta)}
+/* fallback art (no logo / poster): short name, never a 2-letter monogram */
+.mono-tile{font:var(--fs-label)/1 var(--ct-font-mono);letter-spacing:.04em;text-transform:uppercase;padding:0 4px;text-align:center}
+.tart{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:12px;font:600 15px/20px var(--ct-font);color:var(--ct-text)}
+.tart img{position:absolute;inset:0}
+.tart .ctw-ph-ic{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:40px;height:40px;color:var(--ct-phosphor-deep)} /* decorative, aria-hidden */
+.tart .ctw-ph-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tname{font:600 14px/20px var(--ct-font)}
+.tmeta{font:var(--fs-label)/var(--lh-label) var(--ct-font-mono)}
+/* Home Favorites rail */
+.strip{gap:var(--ctw-grid-gap);padding-inline:var(--ctw-gutter);scroll-snap-type:x proximity;scroll-padding-inline:var(--ctw-gutter)}
+.card{width:var(--ctw-rail-card-w);min-height:var(--ctw-rail-card-h);scroll-snap-align:start}
+.card .rtitle{font-size:var(--fs-title)}
+.ctw-rail-hint{flex:none;width:var(--ctw-rail-card-w);min-height:var(--ctw-rail-card-h);border:1px dashed var(--ct-line);border-radius:var(--ct-radius);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;color:var(--ct-muted);font:var(--fs-meta)/var(--lh-meta) var(--ct-font)}
+.hero{margin-inline:var(--ctw-gutter)}
+/* Sports event card (grid mode, class "ctw-events" on #sc) */
+.ctw-events .row{flex-direction:column;align-items:stretch;justify-content:center;gap:6px;border:1px solid var(--ct-line);border-radius:var(--ct-radius);background:var(--ct-surface);padding:12px 8px 12px 16px}
+/* guide */
+.gp small,.ghead .gt{font-size:12px}
+.gp.is-past{background:var(--ct-bg)} .gp.is-past b{color:var(--ct-muted);font-weight:500}
+@media (min-width:1024px){.guide{--gch:240px}}
+/* empty / error */
+.empty{display:flex;flex-direction:column;align-items:center;gap:var(--sp-3)}
+.empty h3{margin:0;font:600 18px/24px var(--ct-font)}
+.empty p{margin:0;font:var(--fs-body)/var(--lh-body) var(--ct-font);color:var(--ct-muted)}
+.ctw-empty-art{position:relative;width:96px;height:96px;display:grid;place-items:center;color:var(--ct-phosphor);filter:drop-shadow(0 0 8px rgba(62,230,240,.35))}
+.ctw-empty-art svg{width:72px;height:72px}
+.ctw-empty-art::after{content:"";position:absolute;inset:0;background:var(--ct-scanlines);pointer-events:none}
+.empty.is-error h3{color:var(--ct-error)}
+/* form fields: visible boundary 3:1 */
+.field input,.field select,.sbox{border-color:var(--ctw-field-border)}
+.field input:focus-visible,.field select:focus-visible{border-color:var(--ct-phosphor)}
+.field input[aria-invalid=true]{border-color:var(--ct-error)}
+
+/* ---------- 7. Player (mouse + keyboard). Values in desktop-direction.md §5 ---------- */
+.ptop{min-height:120px;padding:var(--sp-4) var(--ctw-gutter);align-items:flex-start}
+.ptitle{padding-top:6px}
+#pTitle{font:700 var(--fs-h1)/var(--lh-h1) var(--ct-font);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#pSub{color:var(--ct-video-text-2)}
+.pbot{padding:var(--sp-6) var(--ctw-gutter) var(--sp-3)}
+.tbtn.side{position:relative;background:var(--ctw-transport-bg);border:1.5px solid var(--ct-phosphor-deep);color:var(--ct-text)}
+.tbtn.side svg{width:40px;height:40px}
+.tbtn.side .ctw-n30{position:absolute;inset:0;display:grid;place-items:center;padding-top:3px;font:700 12px/1 var(--ct-font);letter-spacing:-.02em;pointer-events:none} /* markup: <span class="ctw-n30" aria-hidden="true">30</span> */
+.tbtn.side.fwd svg{transform:scaleX(-1)} /* same arc glyph mirrored; numeral is not mirrored */
+@media (hover:hover) and (pointer:fine){
+  .tbtn.side:hover{border-color:var(--ct-phosphor);color:var(--ct-phosphor)}
+  .tbtn.main:hover{background:var(--ctw-phosphor-hover)}
+}
+.tbtn:active{transform:scale(.94)}
+.tbtn.main:active{background:var(--ct-phosphor-press);box-shadow:none}
+/* seek bar: 44 hit, 4 track (6 on hover), knob 14; focus ring on the KNOB, never a box round the bar */
+.bar{height:var(--ctw-seek-hit);border-radius:var(--ct-pill)}
+.bar::before,.bar .buf,.bar .fill{top:20px;height:var(--ctw-seek-track)}
+.bar:hover::before,.bar:hover .buf,.bar:hover .fill,.bar:focus-visible::before,.bar:focus-visible .buf,.bar:focus-visible .fill{top:19px;height:var(--ctw-seek-track-hover)}
+.bar .knob{top:calc(22px - var(--ctw-seek-knob) / 2);width:var(--ctw-seek-knob);height:var(--ctw-seek-knob);margin-left:calc(var(--ctw-seek-knob) / -2);box-shadow:var(--ct-glow-sm);transition:transform var(--ct-dur) var(--ct-ease)}
+.bar:hover .knob{transform:scale(1.15)}
+.bar:focus-visible{box-shadow:none}
+.bar:focus-visible .knob{transform:scale(1.29);box-shadow:var(--ct-focus-ring)} /* 14 -> 18px */
+.bar .tip{bottom:40px;font:12px/16px var(--ct-font-mono);padding:4px 8px;color:var(--ct-text)}
+.prow{gap:var(--sp-2);min-height:48px}
+#pTime{font:14px/20px var(--ct-font-mono);color:var(--ct-text);letter-spacing:.04em}
+/* volume: native range restyled with tokens; 44px hit */
+#pVol{-webkit-appearance:none;appearance:none;width:var(--ctw-vol-w);height:44px;background:transparent;cursor:pointer;margin:0}
+#pVol::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--ct-track)}
+#pVol[style*="--ctw-vol"]::-webkit-slider-runnable-track{background:linear-gradient(var(--ct-phosphor),var(--ct-phosphor)) 0/var(--ctw-vol) 100% no-repeat,var(--ct-track)} /* needs one style binding: pVol.style.setProperty('--ctw-vol', vol*100+'%') */
+#pVol::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--ct-phosphor-hot);box-shadow:var(--ct-glow-sm)}
+#pVol::-moz-range-track{height:4px;border-radius:2px;background:var(--ct-track)}
+#pVol::-moz-range-progress{height:4px;border-radius:2px;background:var(--ct-phosphor)}
+#pVol::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--ct-phosphor-hot)}
+#pVol:focus-visible{box-shadow:none} #pVol:focus-visible::-webkit-slider-thumb{box-shadow:var(--ct-focus-ring)}
+@media (max-width:599px){#pVol{display:none}} /* phone: hardware volume; mute button stays */
+/* auto-hide: keep the overlay up while a control has keyboard focus or the pointer is on the control bar */
+#player.is-idle:has(#pOverlay :focus-visible) #pOverlay,#player.is-idle:has(.pbot:hover) #pOverlay{opacity:1;cursor:auto}
+.hud{top:22%;font:600 16px/20px var(--ct-font-mono)}
+/* keyboard hint chips (settings sheet + tooltips) */
+.ctw-kbd{display:inline-block;min-width:24px;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--ct-line);border-bottom-width:2px;background:var(--ct-surface-2);color:var(--ct-text);font:12px/22px var(--ct-font-mono);text-align:center}
+
+/* ---------- 8. PIN sign-in (pin-signin.md) ---------- */
+.ctw-auth{min-height:100%;display:grid;place-items:center;padding:var(--sp-6) var(--ctw-gutter)}
+.ctw-auth-card{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);text-align:center}
+@media (min-width:600px){.ctw-auth-card{padding:40px 40px 32px;background:var(--ct-surface);border:1px solid var(--ct-line);border-radius:var(--ct-radius);box-shadow:var(--ct-shadow-2)}}
+.ctw-auth-logo{width:216px;height:60px}
+.ctw-auth h1{margin:8px 0 0;font:700 var(--fs-h1)/var(--lh-h1) var(--ct-font)}
+.ctw-auth .note{margin:0}
+.ctw-pin{display:flex;justify-content:center;gap:var(--sp-2)}
+.ctw-pin-cell{width:48px;height:56px;border-radius:var(--ct-radius-sm);background:var(--ct-surface-2);border:1.5px solid var(--ctw-field-border);display:grid;place-items:center;font:400 24px/1 var(--ct-font-mono);color:var(--ct-text)}
+@media (min-width:600px){.ctw-pin{gap:10px}.ctw-pin-cell{width:50px;height:60px}} /* 6x50 + 5x10 = 350 <= 360 card content */
+.ctw-pin-cell.is-filled::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--ct-phosphor);box-shadow:var(--ct-glow-sm)}
+.ctw-pin-cell.is-active{border-color:var(--ct-phosphor);box-shadow:var(--ct-focus-ring)}
+.ctw-pin-cell.is-active::after{content:"";width:2px;height:24px;background:var(--ct-phosphor);animation:ctw-caret 1s steps(1) infinite}
+.ctw-pin.is-error .ctw-pin-cell{border-color:var(--ct-error)}
+.ctw-pin.is-error .ctw-pin-cell.is-filled::before{background:var(--ct-error);box-shadow:none}
+.ctw-pin.is-error{animation:ctw-shake 240ms var(--ct-ease)}
+.ctw-pin.is-locked .ctw-pin-cell{background:var(--ct-disabled-bg);border-color:var(--ct-line)}
+.ctw-pin-msg{min-height:20px;font:var(--fs-meta)/var(--lh-meta) var(--ct-font);color:var(--ct-muted)}
+.ctw-pin-msg.is-error{color:var(--ct-error)} .ctw-pin-msg.is-locked{color:var(--ct-amber)}
+.ctw-spin{width:20px;height:20px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:ctw-rot .8s linear infinite}
+@keyframes ctw-caret{50%{opacity:0}}
+@keyframes ctw-shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes ctw-rot{to{transform:rotate(360deg)}}
+
+/* ---------- 9. Accessibility guards ---------- */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+@media (forced-colors:active){:focus-visible{outline:2px solid CanvasText}.ctw-pin-cell{border-color:CanvasText}}
+
+/* ---------- 10. Not signed in: no nav, no source pill (nothing to switch to yet) ---------- */
+#app:has(.ctw-auth,.setup,.gate) :is(#tabsWide,#tabsBottom,.topctl){display:none}
+.gate .logo{width:216px;height:60px;filter:none} /* lockup @4x, no drop-shadow */
+#app:has(.ctw-auth) #top{display:none}
+.ctw-pin-cell.is-optional:not(.is-filled):not(.is-active){border-style:dashed}
+.ctw-auth .ctw-src{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);width:100%;padding:8px 8px 8px 16px;border-radius:var(--ct-radius-sm);background:var(--ct-surface-2);border:1px solid var(--ct-line);text-align:left}
+.ctw-auth .ctw-src .mono{font-size:var(--fs-label);color:var(--ct-muted);letter-spacing:.08em;text-transform:uppercase;display:block}
+.ctw-auth .ctw-src .u{font:var(--fs-body)/var(--lh-body) var(--ct-font);color:var(--ct-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctw-auth .field{width:100%;text-align:left;margin:0}
+.ctw-auth .ct-actions{padding:0;width:100%}
+
+/* local overrides to win against app.css load-order leftovers */
+.tab{flex:none}
+@media (max-width:1023px){#tabsWide{display:none}#tabsBottom{display:flex}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.bar .knob{box-shadow:0 0 0 2px var(--ct-phosphor-deep),var(--ct-glow-sm)}
+.bar:focus-visible .knob{box-shadow:0 0 0 2px var(--ct-phosphor-deep),var(--ct-focus-ring)}

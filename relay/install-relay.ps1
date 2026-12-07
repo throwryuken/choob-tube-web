@@ -30,11 +30,12 @@ New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 $copy = @("choob_tube_relay.py", "choob_tube_relay.pyw", "install-relay.ps1", "config.example.json", "secrets.example.json")
 foreach ($f in $copy) {
   $src = Join-Path $here $f
-  if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $Dest $f) -Force }
+  $dst = Join-Path $Dest $f
+  if ((Test-Path -LiteralPath $src) -and ($src -ne $dst)) { Copy-Item -LiteralPath $src -Destination $dst -Force }
 }
 $siteSrc = Join-Path $here "site"
-if (Test-Path -LiteralPath $siteSrc) {
-  $siteDest = Join-Path $Dest "site"
+$siteDest = Join-Path $Dest "site"
+if ((Test-Path -LiteralPath $siteSrc) -and ($siteSrc -ne $siteDest)) {
   New-Item -ItemType Directory -Force -Path $siteDest | Out-Null
   Copy-Item -Path (Join-Path $siteSrc "*") -Destination $siteDest -Recurse -Force
 }

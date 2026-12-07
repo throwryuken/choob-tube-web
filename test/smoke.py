@@ -29,9 +29,9 @@ def open_gate(pg, pin=GATE_FAKE, expect_ok=True):
     if expect_ok:
         pg.wait_for_selector("#fBackend, #view .ct-h2, #view .row, #view .empty", timeout=15000)
     else:
-        pg.wait_for_selector("#gErr")
+        pg.wait_for_function("document.querySelector('#gErr')?.textContent?.trim().length>0")
 def tab(pg, t):
-    pg.click(f"#{'tabsWide' if pg.viewport_size['width'] >= 1000 else 'tabsBottom'} [data-tab={t}]"); pg.wait_for_timeout(250)
+    pg.click(f"#{'tabsWide' if pg.viewport_size['width'] >= 1024 else 'tabsBottom'} [data-tab={t}]"); pg.wait_for_timeout(250)
 def scroll_last(pg, sel_item, label):
     """Scroll the virtual list to the very bottom and check the last item's index is rendered."""
     n = pg.evaluate("document.querySelector('#sc .vinner') ? 1 : 0")
@@ -55,6 +55,7 @@ def run():
                 open_gate(pg, "0000", expect_ok=False)
                 err = pg.locator("#gErr").inner_text()
                 ok(f"{tag} wrong page PIN is rejected", "Wrong" in err or "wrong" in err.lower() or "PIN" in err)
+                pg.screenshot(path=f"{SHOTS}/gate-error-{tag}.png")
                 open_gate(pg, GATE_FAKE, expect_ok=True)
                 ok(f"{tag} fake page PIN opens the setup screen", pg.locator("#fBackend").count() == 1)
                 # memory: reload should skip the gate
@@ -93,7 +94,7 @@ def run():
                 ok(f"{tag} Search results reach the end (2000 cap shown)", len(keys) > 0 and pg.evaluate("document.querySelector('#sc .vinner').style.height") == f"{2000*72}px")
             if w == 1280:
                 # favorites isolation across sources
-                tab(pg, "home"); pg.click("#sc .row .star >> nth=0"); fk = pg.evaluate("__ctw.favs('default')")
+                tab(pg, "home"); pg.locator("#sc .star:not(.is-on)").first.click(); pg.wait_for_timeout(200); fk = pg.evaluate("__ctw.favs('default')")
                 ok("favorite saved on default", len(fk) == 1)
                 pg.click("#btnGear"); pg.click("#addSrc2"); pg.fill("#fAdd [name=name]", "xxx"); pg.fill("#fAdd [name=m3u]", "http://127.0.0.1:18791/xxx.m3u"); pg.click("#fAdd [type=submit]")
                 pg.wait_for_function("__ctw.D && __ctw.D.live.length===200", timeout=30000)

@@ -31,11 +31,14 @@ def main():
             pg.goto(SITE)
             pg.wait_for_selector("#fGate")
             pg.screenshot(path=str(SHOTS / "gate-1280x800.png"))
+            # also a phone-sized frame of the same gate
+            # (we resize later after this first shot)
             # chrome hidden
             hidden = pg.evaluate("!document.querySelector('#top') || document.querySelector('#top').offsetParent===null || document.body.classList.contains('is-locked')")
             ok("gate hides the app chrome", hidden)
             pg.fill("#gatePin", "0000"); pg.click("#fGate [type=submit]"); pg.wait_for_function("document.querySelector('#gErr')?.textContent?.trim().length>0")
             ok("wrong fake PIN is rejected", "wrong" in pg.locator("#gErr").inner_text().lower())
+            pg.screenshot(path=str(SHOTS / "gate-error-1280x800.png"))
             pg.fill("#gatePin", FAKE); pg.click("#fGate [type=submit]")
             pg.wait_for_selector("#fBackend", timeout=15000)
             ok("correct fake PIN opens setup", pg.locator("#fBackend").count() == 1)

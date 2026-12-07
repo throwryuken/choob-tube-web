@@ -1,18 +1,30 @@
 // CHOOB TUBE WEB v0.1.0 — secret-free shell. Backend URL, token and own-source links live only in this browser's localStorage.
 // VD no-poll rule: no setInterval anywhere; data refreshes only on open (when stale) or the refresh button.
 "use strict";
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const I = {
-  home: "M12 3 2 12h3v8h5v-6h4v6h5v-8h3z", guide: "M3 4h18v2H3zm0 5h18v2H3zm0 5h12v2H3zm0 5h12v2H3z", vod: "M4 6h16v12H4zm2 2v8h12V8zm3 1 6 3-6 3z",
-  sports: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 3.1 3 2.2-1.1 3.4h-3.8L10 7.3zM5.3 9.6l3.2-.1 1.2 3.6-2.5 2.6-2.6-1.2a8 8 0 0 1 .7-4.9zM9 19.2l.9-3.1h4.2l.9 3.1a8 8 0 0 1-6 0zm8.3-4.6-2.6 1.2-2.5-2.6 1.2-3.6 3.2.1a8 8 0 0 1 .7 4.9z",
-  fav: "m12 17.3 6.2 3.7-1.6-7 5.4-4.7-7.1-.6L12 2 9.1 8.7 2 9.3l5.4 4.7-1.6 7z", search: "M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z",
-  refresh: "M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z", gear: "M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z",
-  close: "M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z", play: "M8 5v14l11-7z", pause: "M6 19h4V5H6zm8-14v14h4V5z",
-  back: "M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z", fwd: "M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z",
-  vol: "M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z", mute: "M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.5 2.4zM19 12a7 7 0 0 1-.6 2.8l1.5 1.5A9 9 0 0 0 14 3.2v2.1A7 7 0 0 1 19 12zM4.3 3 3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.2a7 7 0 0 1-2.3 1.2v2.1a9 9 0 0 0 3.7-1.8l2 2 1.3-1.3zM12 4 9.9 6.1 12 8.2z",
-  full: "M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z", exitfull: "M5 16h3v3h2v-5H5zm3-8H5v2h5V5H8zm6 11h2v-3h3v-2h-5zm2-11V5h-2v5h5V8z",
+  home: "M12 5.69 17 10.19V18h-2v-6H9v6H7v-7.81L12 5.69M12 3 2 12h3v8h6v-6h2v6h6v-8h3z",
+  guide: "M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z",
+  vod: "M4 6h16v12H4zm2 2v8h12V8zm4.5 1.5 5 3.5-5 3.5z",
+  sports: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1.5 1.6 2.7 2-1 3.1h-3.4L10.8 5.6zM5.6 9.5l2.9-.1 1.1 3.3-2.3 2.4-2.4-1.1A8 8 0 0 1 5.6 9.5M9.3 19l.8-2.8h3.8L14.7 19a8 8 0 0 1-5.4 0m7.5-4.2-2.4 1.1-2.3-2.4 1.1-3.3 2.9.1a8 8 0 0 1 .7 4.5z",
+  fav: "m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.62L12 2 9.19 8.62 2 9.24l5.46 4.73L5.82 21z",
+  search: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14",
+  refresh: "M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 8 8h-2a6 6 0 1 1-6-6 6 6 0 0 1 4.24 1.76L13 11h7V4z",
+  gear: "M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-1L14.5 2.5a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.38 2.45c-.6.23-1.15.54-1.64.94l-2.4-.96a.5.5 0 0 0-.6.22L2.66 8.9a.5.5 0 0 0 .12.64L4.8 11.12c-.04.31-.06.63-.06.94s.02.63.06.94L2.78 14.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.37.3.6.22l2.39-.96c.5.4 1.05.71 1.64.94l.38 2.45c.05.28.26.5.5.5h4c.24 0 .45-.22.5-.5l.38-2.45c.6-.23 1.14-.54 1.63-.94l2.4.96c.23.08.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7",
+  close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  play: "M8 5v14l11-7z",
+  pause: "M6 19h4V5H6zm8-14v14h4V5z",
+  back: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
+  fwd: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
+  vol: "M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8.97v6.05A4.47 4.47 0 0 0 16.5 12M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77",
+  mute: "M16.5 12A4.5 4.5 0 0 0 14 8.97v2.18l2.45 2.45c.03-.2.05-.4.05-.6M19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71M4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9zM12 4 9.91 6.09 12 8.18z",
+  full: "M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z",
+  exitfull: "M5 16h3v3h2v-5H5zm3-8H5v2h5V5H8zm6 11h2v-3h3v-2h-5zm2-11V5h-2v5h5V8z",
+  error: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m1 15h-2v-2h2zm0-4h-2V7h2z",
+  lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2m-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2m3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1z",
+  movie: "M18 4v1.5l-2 1.09V4H8v2.59L6 5.5V4c0-.55.45-1 1-1h10c.55 0 1 .45 1 1m-2 5.23 2-1.09V18c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1V8.14l2 1.09V18h10z",
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 const TABS = [["home", "Home", "home"], ["guide", "Guide", "guide"], ["ondemand", "On Demand", "vod"], ["sports", "Sports", "sports"], ["favorites", "Favorites", "fav"], ["search", "Search", "search"]];
@@ -90,21 +102,53 @@ async function submitGate(pin) {
   if (await hashOk(pin)) { rememberGate(); return "hash"; }
   throw new Error("Wrong PIN");
 }
+function paintPin(val, mode) {
+  const box = $("#pinCells"); if (!box) return;
+  box.className = "ctw-pin" + (mode === "error" ? " is-error" : "") + (mode === "locked" ? " is-locked" : "");
+  const n = (val || "").length;
+  [...box.children].forEach((c, i) => {
+    c.className = "ctw-pin-cell" + (i >= 4 ? " is-optional" : "") + (i < n ? " is-filled" : "") + (mode !== "locked" && i === n ? " is-active" : "");
+  });
+}
 function renderGate() {
   document.body.classList.add("is-locked");
   const v = $("#view");
-  v.innerHTML = `<div class="gate"><img class="logo" src="assets/ct_logo_wordmark.svg" alt="CHOOB TUBE" width="101" height="38">
-    <div class="ct-h2" style="text-align:center">Enter the page PIN</div>
-    <p class="note" style="text-align:center">This keeps casual visitors out of the page. It is not a substitute for the backend or relay lock.</p>
-    <form id="fGate"><label class="field"><span>PIN</span><input id="gatePin" name="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus></label>
-    <div class="err" id="gErr"></div>
-    <div class="ct-actions"><button class="ct-btn ct-btn--primary" type="submit">Open</button></div></form></div>`;
+  const cells = Array.from({ length: 6 }, (_, i) => `<div class="ctw-pin-cell${i >= 4 ? " is-optional" : ""}${i === 0 ? " is-active" : ""}"></div>`).join("");
+  v.innerHTML = `<div class="ctw-auth gate"><div class="ctw-auth-card">
+    <img class="ctw-auth-logo" src="assets/ct_logo_lockup@4x.png" width="216" height="60" alt="CHOOB TUBE">
+    <h1>Enter the page PIN</h1>
+    <p class="note">This keeps casual visitors out of the page. It is not a substitute for the backend or relay lock.</p>
+    <form id="fGate">
+      <input id="gatePin" class="sr-only" name="pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus pattern="[0-9]*" aria-label="Page PIN">
+      <div class="ctw-pin" id="pinCells" aria-hidden="true">${cells}</div>
+      <div class="ctw-pin-msg" id="gErr" role="status" aria-live="polite"></div>
+      <div class="ct-actions"><button class="ct-btn ct-btn--primary" id="gateGo" type="submit" disabled>Open</button></div>
+    </form></div></div>`;
+  const pin = $("#gatePin"), go = $("#gateGo"), msg = $("#gErr");
+  const sync = () => { const v = pin.value.replace(/\D/g, "").slice(0, 6); if (v !== pin.value) pin.value = v; paintPin(v, ""); go.disabled = v.length < 4; };
+  pin.addEventListener("input", sync);
+  $("#pinCells").onclick = () => pin.focus();
   $("#fGate").onsubmit = async (e) => {
     e.preventDefault();
-    $("#gErr").textContent = "";
-    try { await submitGate(String(new FormData(e.target).get("pin") || "")); afterGate(); }
-    catch (er) { $("#gErr").textContent = er.message; }
+    const val = pin.value;
+    if (val.length < 4 || go.disabled) return;
+    msg.className = "ctw-pin-msg"; msg.textContent = "";
+    pin.readOnly = true; go.disabled = true;
+    go.innerHTML = `<span class="ctw-spin" aria-hidden="true"></span> Checking…`;
+    try {
+      await submitGate(val);
+      afterGate();
+    } catch (er) {
+      const locked = /15 minute|too many|locked/i.test(er.message || "") || er.status === 429;
+      paintPin(val, locked ? "locked" : "error");
+      msg.className = "ctw-pin-msg " + (locked ? "is-locked" : "is-error");
+      msg.innerHTML = (locked ? svg("lock") : svg("error")) + " " + esc(er.message || "Wrong PIN");
+      go.innerHTML = "Open";
+      if (locked) { pin.readOnly = true; go.disabled = true; }
+      else { pin.readOnly = false; go.disabled = val.length < 4; pin.focus(); }
+    }
   };
+  pin.focus();
 }
 function afterGate() {
   document.body.classList.remove("is-locked");
@@ -261,7 +305,7 @@ function vlist(scroller, { count, rowH, render: rr, grid }) {
   layout(); draw();
   return { redraw: () => { last = ""; draw(); } };
 }
-const monogram = (n) => esc((n || "?").replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "TV");
+const monogram = (n) => esc(((n || "TV").replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean)[0] || "TV").slice(0, 6).toUpperCase());
 const tileImg = (o) => o.l ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(o.l)}" alt="" onerror="this.remove()">` : monogram(o.n);
 const star = (k) => `<button class="star${favs().includes(k) ? " is-on" : ""}" data-star="${esc(k)}" aria-label="Favorite" title="Favorite">${svg("fav")}</button>`;
 function chRow(c, style) {
@@ -272,7 +316,8 @@ function chRow(c, style) {
 }
 function vodTile(o, style) {
   const meta = o.eps ? `${o.eps.length} episode${o.eps.length === 1 ? "" : "s"}` : (o.y || "Movie");
-  return `<div class="tile" style="${style}" data-k="${esc(o.k)}" tabindex="0" role="button"><div class="tart">${tileImg(o)}</div><div class="tname">${esc(o.n)}</div><div class="tmeta">${esc(meta)}</div></div>`;
+  const art = o.l ? tileImg(o) : `<span class="ctw-ph-ic" aria-hidden="true">${svg("movie")}</span><span class="ctw-ph-t">${esc(o.n)}</span>`;
+  return `<div class="tile" style="${style}" data-k="${esc(o.k)}" tabindex="0" role="button"><div class="tart">${art}</div><div class="tname">${esc(o.n)}</div><div class="tmeta">${esc(meta)}</div></div>`;
 }
 
 // ---------- views ----------
@@ -283,7 +328,7 @@ function drawTabs() {
   $("#tabsWide").innerHTML = h; $("#tabsBottom").innerHTML = h;
   const s = src(); $("#srcName").textContent = s ? s.name : "Set up"; $("#srcPill").classList.toggle("is-alt", !!s && s.id !== "default");
 }
-function emptyState(title, text) { return `<div class="empty"><h3>${esc(title)}</h3><p>${text}</p></div>`; }
+function emptyState(title, text, icon = "search", err = false) { return `<div class="empty${err ? " is-error" : ""}"><div class="ctw-empty-art" aria-hidden="true">${svg(icon)}</div><h3>${esc(title)}</h3><p>${text}</p></div>`; }
 function render() {
   drawTabs();
   const v = $("#view"); v.innerHTML = "";
@@ -292,23 +337,30 @@ function render() {
   ({ home: vHome, guide: vGuide, ondemand: vVod, sports: vSports, favorites: vFavs, search: vSearch }[tab] || vHome)(v);
 }
 const CATCHIPS = [["all", "All"], ["sports", "Sports"], ["news", "News"], ["movies", "Movies"], ["kids", "Kids"], ["ent", "Entertainment"], ["docs", "Docs"], ["music", "Music"], ["local", "Local"], ["247", "24/7"], ["intl", "International"]];
+
+const chanGrid = () => innerWidth >= 1024 ? { minW: 400, gap: 16, pad: 32, ratio: 0, extra: 88 } : null;
+function listChannels(sc, list) {
+  const g = chanGrid();
+  if (g) sc.classList.add("ctw-cards");
+  vlist(sc, { count: list.length, rowH: 72, render: (i, st) => chRow(list[i], st), grid: g || undefined });
+}
 function vHome(v) {
   const last = LS.get("last." + src().id, null); const li = last && findItem(last.k);
   let top = "";
   if (li) top += `<div class="hero" data-k="${esc(last.k)}" tabindex="0" role="button"><span class="tbtn main" style="width:48px;height:48px">${svg("play")}</span><div class="rtext"><div class="ct-h2" style="margin:0">Continue watching</div><div class="rtitle">${esc(li.n)}</div></div></div>`;
   const fl = favs().map(findItem).filter(Boolean).slice(0, 20);
-  if (fl.length) top += `<div class="pad" style="padding-bottom:0"><div class="ct-h2" style="margin:0 0 8px">Favorites</div></div><div class="strip">${fl.map((o) => `<button class="card" data-k="${esc(o.k)}"><div class="rtitle">${esc(o.n)}</div><div class="rsub">${esc((o.k[0] === "l" && nowProg(o)?.[2]) || o.g || "")}</div></button>`).join("")}</div>`;
+  if (fl.length) top += `<div class="pad" style="padding-bottom:0"><div class="ct-h2" style="margin:0 0 8px">Favorites</div></div><div class="strip">${fl.map((o) => `<button class="card" data-k="${esc(o.k)}"><div class="rtitle">${esc(o.n)}</div><div class="rsub">${esc((o.k[0] === "l" && nowProg(o)?.[2]) || o.g || "")}</div></button>`).join("")}<div class="ctw-rail-hint" aria-hidden="true">Swipe for more</div></div>`;
   const list = homeCat === "all" ? D.live : D.live.filter((c) => c.cat === homeCat);
   v.innerHTML = top + `<div class="chips">${CATCHIPS.map(([id, l]) => `<button class="ct-chip${homeCat === id ? " is-selected" : ""}" data-cat="${id}">${l}</button>`).join("")}</div><div class="scroll" id="sc"></div>`;
-  if (!list.length) $("#sc").innerHTML = emptyState("No channels here", "Try another category or refresh.");
-  else vlist($("#sc"), { count: list.length, rowH: 72, render: (i, st) => chRow(list[i], st) });
+  if (!list.length) $("#sc").innerHTML = emptyState("No channels here", "Try another category or refresh.", "guide");
+  else listChannels($("#sc"), list);
   v._list = list;
 }
 function vGuide(v) {
   const now = Date.now();
   const list = D.live.filter((c) => progsOf(c));
-  if (!list.length) { v.innerHTML = emptyState("No guide info yet", D.gts ? "The guide loaded but none of its channels matched this playlist." : "The guide is still loading, or this source has no guide link. Tap refresh to load it."); return; }
-  const narrow = innerWidth < 700, ppm = narrow ? 4 : 6, chw = narrow ? 120 : 200, rh = 64;
+  if (!list.length) { v.innerHTML = emptyState("No guide info yet", D.gts ? "The guide loaded but none of its channels matched this playlist." : "The guide is still loading, or this source has no guide link. Tap refresh to load it.", "guide"); return; }
+  const narrow = innerWidth < 700, ppm = narrow ? 4 : 6, chw = innerWidth >= 1024 ? 240 : (narrow ? 120 : 200), rh = 64;
   const t0 = Math.floor(now / 1800e3) * 1800e3 - 1800e3, span = 6 * 3600e3, W = chw + (span / 60e3) * ppm;
   v.innerHTML = `<div class="guide" id="sc" style="--gch:${chw}px;--grh:${rh}px"><div class="ghead" style="width:${W}px"><div class="gcorner">${new Date(now).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</div>${Array.from({ length: span / 1800e3 }, (_, i) => `<div class="gt" style="left:${chw + i * 30 * ppm}px;width:${30 * ppm}px">${hhmm(t0 + i * 1800e3)}</div>`).join("")}</div></div>`;
   const sc = $("#sc"); const nowX = chw + ((now - t0) / 60e3) * ppm;
@@ -330,8 +382,8 @@ function vGuide(v) {
 function vVod(v) {
   const list = vodKind === "movies" ? D.movies : D.shows;
   v.innerHTML = `<div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${fmtN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${fmtN(D.shows.length)}</button></div><div class="scroll" id="sc"></div>`;
-  if (!list.length) { $("#sc").innerHTML = emptyState("Nothing on demand", "This source has no " + vodKind + "."); return; }
-  vlist($("#sc"), { count: list.length, render: (i, st) => vodTile(list[i], st), grid: { minW: innerWidth < 500 ? 140 : 180, gap: 12, pad: 12, ratio: 1.5, extra: 44 } });
+  if (!list.length) { $("#sc").innerHTML = emptyState("Nothing on demand", "This source has no " + vodKind + ".", "vod"); return; }
+  vlist($("#sc"), { count: list.length, render: (i, st) => vodTile(list[i], st), grid: { minW: innerWidth < 1024 ? 140 : 176, gap: innerWidth < 1024 ? 12 : 16, pad: innerWidth < 1024 ? 16 : 32, ratio: 1.5, extra: 44 } });
 }
 function sportsList() {
   const now = Date.now(); const rx = /\s(?:vs\.?|v\.?|@|at)\s/i;
@@ -346,14 +398,15 @@ function sportsList() {
 function vSports(v) {
   const { live, rest } = sportsList(); const list = live.concat(rest);
   v.innerHTML = `<div class="pad" style="padding-bottom:0;flex:none"><div class="ct-h2" style="margin:0">Live now · ${fmtN(live.length)}</div><div class="note">Games and events on right now, then every other sports channel (${fmtN(rest.length)}).</div></div><div class="scroll" id="sc" style="margin-top:8px"></div>`;
-  if (!list.length) { $("#sc").innerHTML = emptyState("No sports channels", "This source has no sports channels."); return; }
-  vlist($("#sc"), { count: list.length, rowH: 72, render: (i, st) => chRow(list[i], st) });
+  if (!list.length) { $("#sc").innerHTML = emptyState("No sports channels", "This source has no sports channels.", "sports"); return; }
+  listChannels($("#sc"), list);
 }
 function vFavs(v) {
   const list = favs().map(findItem).filter(Boolean);
   v.innerHTML = `<div class="pad" style="padding-bottom:0;flex:none"><div class="ct-h2" style="margin:0">Favorites · ${esc(src().name)}</div><div class="note">Each source keeps its own favorites.</div></div><div class="scroll" id="sc" style="margin-top:8px"></div>`;
-  if (!list.length) { $("#sc").innerHTML = emptyState("No favorites yet", "Tap the star on any channel, movie or show."); return; }
-  vlist($("#sc"), { count: list.length, rowH: 72, render: (i, st) => list[i].k[0] === "l" ? chRow(list[i], st) : `<div class="row" style="${st}" data-k="${esc(list[i].k)}" tabindex="0" role="button"><span class="mono-tile">${tileImg(list[i])}</span><div class="rtext"><div class="rtitle">${esc(list[i].n)}</div><div class="rsub">${list[i].eps ? "Show" : "Movie"}</div></div>${star(list[i].k)}</div>` });
+  if (!list.length) { $("#sc").innerHTML = emptyState("No favorites yet", "Tap the star on any channel, movie or show.", "fav"); return; }
+  const g = chanGrid(); if (g) $("#sc").classList.add("ctw-cards");
+  vlist($("#sc"), { count: list.length, rowH: 72, grid: g || undefined, render: (i, st) => list[i].k[0] === "l" ? chRow(list[i], st) : `<div class="row" style="${st}" data-k="${esc(list[i].k)}" tabindex="0" role="button"><span class="mono-tile">${tileImg(list[i])}</span><div class="rtext"><div class="rtitle">${esc(list[i].n)}</div><div class="rsub">${list[i].eps ? "Show" : "Movie"}</div></div>${star(list[i].k)}</div>` });
 }
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ");
 let searchT = 0;
@@ -503,11 +556,17 @@ function hud(t) { const h = $("#pHud"); h.textContent = t; h.hidden = false; cle
 function wake() { const p = $("#player"); p.classList.remove("is-idle"); clearTimeout(P.idleT); P.idleT = setTimeout(() => { if (!video.paused && !P.drag) p.classList.add("is-idle"); }, 3500); }
 function updIcons() {
   $("#pPlay").innerHTML = svg(video.paused ? "play" : "pause"); $("#pMute").innerHTML = svg(video.muted || video.volume === 0 ? "mute" : "vol");
-  $("#pFull").innerHTML = svg(document.fullscreenElement ? "exitfull" : "full"); $("#pVol").value = video.muted ? 0 : video.volume;
+  $("#pFull").innerHTML = svg(document.fullscreenElement ? "exitfull" : "full");
+  const vol = video.muted ? 0 : video.volume;
+  $("#pVol").value = vol;
+  $("#pVol").style.setProperty("--ctw-vol", (vol * 100) + "%");
 }
 function barFrac(e) { const r = $("#pBar").getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); }
 function initPlayer() {
-  $("#pClose").innerHTML = svg("close"); $("#pBack").innerHTML = svg("back"); $("#pFwd").innerHTML = svg("fwd");
+  $("#pClose").innerHTML = svg("close");
+  $("#pBack").innerHTML = svg("back") + `<span class="ctw-n30" aria-hidden="true">30</span>`;
+  $("#pFwd").innerHTML = svg("fwd") + `<span class="ctw-n30" aria-hidden="true">30</span>`;
+  $("#pFwd").classList.add("fwd");
   $("#pClose").onclick = closePlayer; $("#pBack").onclick = () => jump(-30); $("#pFwd").onclick = () => jump(30); $("#pPlay").onclick = togglePlay;
   $("#pMute").onclick = toggleMute; $("#pFull").onclick = toggleFull; $("#pVol").oninput = (e) => setVol(+e.target.value);
   $("#pFav").onclick = () => P.item && toggleFav(P.item.show ? P.item.show.k : P.item.k);
