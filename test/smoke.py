@@ -89,6 +89,34 @@ def check_vodbar(pg, tag, shot=False):
     r = pg.evaluate(VODBAR_FIT)
     ok(f"{tag} Movies/Shows + sort fit with no clipping", r.get("ok"), str(r))
     if shot: pg.screenshot(path=f"{SHOTS}/sort-bar-{tag}.png")
+
+def year_search_suite(pg, tag):
+    ev = pg.evaluate
+    tab(pg, "search"); pg.wait_for_selector("#q")
+    n = ev("__ctw.D.movies.filter(m=>(m.y||0)===1996).length")
+    ok(f"{tag} fixture has 1996 movies to search", n > 0, f"n={n}")
+    def type_year(delay, label):
+        pg.click("#q"); pg.fill("#q", "")
+        pg.locator("#q").press_sequentially("1996", delay=delay)
+        pg.wait_for_function("document.querySelector('#sHead')?.dataset.q==='1996' && document.querySelector('#sHead')?.dataset.ready==='1'", timeout=15000)
+        head = pg.locator("#sHead")
+        text, dq, dm = head.inner_text(), ev("document.querySelector('#sHead').dataset.q"), ev("+document.querySelector('#sHead').dataset.movies")
+        ok(f"{tag} {label}: header shows the full query 1996", dq == "1996" and "1996" in text and "199'" not in text and '199"' not in text, repr(text))
+        ok(f"{tag} {label}: header count is the fixture's 1996 movie total", dm == n, f"got {dm}, expected {n}")
+        first = ev("[...document.querySelectorAll('#sc .rtitle')].find(e=>e.closest('.row') && parseFloat(e.closest('.row').style.top||0)<=1)?.textContent || document.querySelector('#sc .rtitle')?.textContent")
+        exp = ev("(()=>{const list=__ctw.D.movies.filter(m=>(m.y||0)===1996).map(m=>m.n); list.sort((a,b)=>new Intl.Collator('en',{numeric:true,sensitivity:'base'}).compare(a,b)); return list[0]})()")
+        ok(f"{tag} {label}: year hits start in title A-Z", first == exp, f"{first!r} vs {exp!r}")
+    type_year(20, "typed 1996 quickly")
+    type_year(250, "typed 1996 slowly")
+    # a stale worker reply for '199' must not replace the current 1996 results
+    before = ev("document.querySelector('#sHead').dataset.movies")
+    ev("(()=>{const s=__ctw.searchSeq; __ctw.applySearch({seq:s-1,q:'199',movieYears:0,n:0,items:[]})})()")
+    pg.wait_for_timeout(200)
+    after_q = ev("document.querySelector('#sHead').dataset.q")
+    after_n = ev("document.querySelector('#sHead').dataset.movies")
+    after_ready = ev("document.querySelector('#sHead').dataset.ready")
+    ok(f"{tag} out-of-order worker result for '199' does not win", after_q == "1996" and after_n == str(n) and after_ready == "1" and before == str(n), f"q={after_q} n={after_n}")
+    pg.fill("#q", ""); pg.wait_for_timeout(300)
 def sort_suite(pg, tag, w, h, shot):
     ev = pg.evaluate
     pg.evaluate("localStorage.removeItem('ctw.vodsort')"); tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile")
@@ -229,9 +257,12 @@ def run():
                 ok(f"{tag} Home channel list reaches last of {d['live']}", last in keys)
                 tab(pg, "guide"); keys = scroll_last(pg, ".gch", "guide"); last = pg.evaluate("__ctw.D.live.filter(c=>__ctw.D.byId[c.id?c.id.toLowerCase():'n:'+c.k.slice(2)]).at(-1).k")
                 ok(f"{tag} Guide reaches last channel", last in keys)
-                tab(pg, "search"); pg.fill("#q", "test movie"); pg.wait_for_timeout(600); keys = scroll_last(pg, ".row", "search")
+                tab(pg, "search"); pg.fill("#q", "test movie"); pg.wait_for_function("document.querySelectorAll('#sc .row').length>0", timeout=15000); keys = scroll_last(pg, ".row", "search")
                 ok(f"{tag} Search results reach the end (2000 cap shown)", len(keys) > 0 and pg.evaluate("document.querySelector('#sc .vinner').style.height") == f"{2000*72}px")
-            if w in (360, 1280): sort_suite(pg, tag, w, h, True)
+            if w in (360, 1280):
+                sort_suite(pg, tag, w, h, True)
+                year_search_suite(pg, tag)
+                if w == 1280: pg.screenshot(path=f"{SHOTS}/search-year-1996-{tag}.png")
             if w == 360: touch_drag(pg, tag)
             if w == 1280:
                 # favorites isolation across sources (backend KV may already hold a leftover default favorite)

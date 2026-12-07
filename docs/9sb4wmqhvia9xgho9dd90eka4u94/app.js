@@ -1,7 +1,7 @@
 // CHOOB TUBE WEB v0.1.0 — secret-free shell. Backend URL, token and own-source links live only in this browser's localStorage.
 // VD no-poll rule: no setInterval anywhere; data refreshes only on open (when stale) or the refresh button.
 "use strict";
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const I = {
@@ -175,6 +175,7 @@ const worker = new Worker("parse-worker.js");
 let wseq = 0; const wpend = new Map();
 worker.onmessage = (e) => {
   const m = e.data;
+  if (m.type === "search") { applySearch(m); return; }
   if (m.type === "progress") { const p = wpend.get("progress"); p && p(m); return; }
   const p = wpend.get(m.id); if (!p) return; wpend.delete(m.id);
   m.type === "done" ? p.res(m.result) : p.rej(new Error(m.message));
@@ -214,7 +215,7 @@ async function loadSource(force) {
   const cat = await idb.get("cat:" + sid).catch(() => null);
   const epg = await idb.get("epg:" + sid).catch(() => null);
   if (cat && (!cat.ord || cat.ord.v !== 1)) { try { cat.ord = await work({ cmd: "index", movies: cat.movies, shows: cat.shows }); idb.put("cat:" + sid, cat).catch(() => {}); } catch { /* sorts fall back to playlist order */ } }
-  if (cat) D = { ...cat, byId: (epg && epg.byId) || {}, gts: (epg && epg.ts) || 0 };
+  if (cat) { D = { ...cat, byId: (epg && epg.byId) || {}, gts: (epg && epg.ts) || 0 }; bindSearchCat(); }
   render();
   let hours = 24;
   if (s.kind === "backend") {
@@ -235,7 +236,7 @@ async function refreshCatalog(sid) {
     const r = await work({ cmd: "m3u", url: L.m3u, headers: L.headers }, (p) => status(`Loading playlist… ${fmtN(p.n)} entries` + (p.total ? ` · ${Math.round(100 * p.got / p.total)}%` : "")));
     const rec = { live: r.live, movies: r.movies, shows: r.shows, entries: r.entries, ord: r.ord, ts: Date.now() };
     await idb.put("cat:" + sid, rec);
-    if (cfg.active === sid) { D = { ...rec, byId: (D && D.byId) || {}, gts: (D && D.gts) || 0 }; status(`Playlist: ${fmtN(r.live.length)} channels · ${fmtN(r.movies.length)} movies · ${fmtN(r.shows.length)} shows`); render(); }
+    if (cfg.active === sid) { D = { ...rec, byId: (D && D.byId) || {}, gts: (D && D.gts) || 0 }; bindSearchCat(); status(`Playlist: ${fmtN(r.live.length)} channels · ${fmtN(r.movies.length)} movies · ${fmtN(r.shows.length)} shows`); render(); }
   } catch (e) { status("Playlist failed: " + e.message, true); }
   finally { loading = false; }
 }
@@ -521,23 +522,60 @@ function vFavs(v) {
   vlist($("#sc"), { count: list.length, rowH: 72, grid: g || undefined, render: (i, st) => list[i].k[0] === "l" ? chRow(list[i], st) : `<div class="row" style="${st}" data-k="${esc(list[i].k)}" tabindex="0" role="button"><span class="mono-tile">${tileImg(list[i])}</span><div class="rtext"><div class="rtitle">${esc(list[i].n)}</div><div class="rsub">${list[i].eps ? "Show" : "Movie"}</div></div>${star(list[i].k)}</div>` });
 }
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ");
-let searchT = 0;
-function doSearch(q) {
-  const toks = norm(q).split(" ").filter(Boolean); if (!toks.length) return [];
-  const out = []; const test = (o, kind) => { const n = " " + norm(o.n); let sc = 0; for (const t of toks) { const i = n.indexOf(t); if (i < 0) return; sc += n.indexOf(" " + t) >= 0 ? 2 : 1; } out.push([sc + (n.startsWith(" " + toks[0]) ? 3 : 0) + (kind === "l" ? 1 : 0), o, kind]); };
-  for (const c of D.live) test(c, "l"); for (const m of D.movies) test(m, "m"); for (const s of D.shows) test(s, "s");
-  out.sort((a, b) => b[0] - a[0] || a[1].n.length - b[1].n.length);
-  return out.slice(0, 2000);
-}
-function vSearch(v) {
-  v.innerHTML = `<label class="sbox">${svg("search")}<input id="q" type="search" placeholder="Channels, movies, shows" value="${esc(query)}" autocomplete="off" aria-label="Search"></label><div class="scroll" id="sc" style="margin-top:8px"></div>`;
-  const run = () => {
-    const sc = $("#sc"); sc.innerHTML = ""; if (!query.trim()) { sc.innerHTML = emptyState("Search " + esc(src().name), `${fmtN(D.live.length)} channels, ${fmtN(D.movies.length)} movies and ${fmtN(D.shows.length)} shows.`); return; }
-    const res = doSearch(query); if (!res.length) { sc.innerHTML = emptyState("No matches", "Try fewer words."); return; }
-    vlist(sc, { count: res.length, rowH: 72, render: (i, st) => { const [, o, k] = res[i]; return k === "l" ? chRow(o, st) : `<div class="row" style="${st}" data-k="${esc(o.k)}" tabindex="0" role="button"><span class="mono-tile">${tileImg(o)}</span><div class="rtext"><div class="rtitle">${esc(o.n)}</div><div class="rsub">${k === "m" ? "Movie" + (o.y ? " · " + o.y : "") : "Show · " + o.eps.length + " episodes"}</div></div>${star(o.k)}</div>`; } });
+
+// ---------- search (catalog lives in the worker; a seq number means the newest query always wins, even if an older reply arrives last) ----------
+let searchSeq = 0, searchBound = 0, searchReady = Promise.resolve();
+function bindSearchCat() {
+  if (!D || searchBound === D.ts) return;
+  searchBound = D.ts;
+  // slim copies only (no stream URLs) so search can run off the main thread
+  const slim = {
+    live: D.live.map((c) => ({ k: c.k, n: c.n, g: c.g, l: c.l, no: c.no })),
+    movies: D.movies.map((m) => ({ k: m.k, n: m.n, y: m.y, g: m.g, l: m.l })),
+    shows: D.shows.map((s) => ({ k: s.k, n: s.n, g: s.g, l: s.l })),
   };
-  const q = $("#q"); q.oninput = () => { query = q.value; clearTimeout(searchT); searchT = setTimeout(run, 150); };
-  run(); if (innerWidth >= 700) q.focus();
+  searchReady = work({ cmd: "loadSearch", ...slim }).catch(() => {});
+}
+function applySearch(m) {
+  if (tab !== "search" || !$("#sc")) return;
+  if (m.seq !== searchSeq || String(m.q) !== String(query)) return; // stale reply, drop it
+  const head = $("#sHead");
+  if (head) {
+    head.hidden = !query.trim();
+    head.dataset.q = query;
+    head.dataset.movies = String(m.movieYears || 0);
+    head.dataset.n = String(m.n || 0);
+    head.dataset.ready = "1";
+    const y = m.movieYears || 0;
+    head.textContent = y ? `Results for \u201C${query}\u201D \u00b7 ${fmtN(y)} movies` : `Results for \u201C${query}\u201D \u00b7 ${fmtN(m.n || 0)} matches`;
+  }
+  const sc = $("#sc"); sc.innerHTML = ""; sc._segs = [];
+  const items = m.items || [];
+  if (!items.length) { sc.innerHTML = emptyState("No matches", `Nothing matched \u201C${esc(query)}\u201D. Try fewer words.`); return; }
+  vlist(sc, { count: items.length, rowH: 72, render: (i, st) => {
+    const it = items[i], o = findItem(it.k); if (!o) return "";
+    if (it.kind === "l") return chRow(o, st);
+    const sub = it.kind === "m" ? "Movie" + (o.y ? " \u00b7 " + o.y : "") : "Show \u00b7 " + ((o.eps && o.eps.length) || 0) + " episodes";
+    return `<div class="row" style="${st}" data-k="${esc(o.k)}" tabindex="0" role="button"><span class="mono-tile">${tileImg(o)}</span><div class="rtext"><div class="rtitle">${esc(o.n)}</div><div class="rsub">${sub}</div></div>${star(o.k)}</div>`;
+  }, label: (i, n) => `${fmtN(i + 1)} / ${fmtN(n)}` });
+}
+
+let searchT = 0;
+function vSearch(v) {
+  bindSearchCat();
+  v.innerHTML = `<label class="sbox">${svg("search")}<input id="q" type="search" placeholder="Channels, movies, shows" value="${esc(query)}" autocomplete="off" aria-label="Search"></label><div id="sHead" class="shead" hidden></div><div class="scroll" id="sc" style="margin-top:8px"></div>`;
+  const run = () => {
+    const box = $("#q"); query = box ? box.value : query; // always read the live field, never a stale closure
+    const seq = ++searchSeq;
+    const head = $("#sHead"); const sc = $("#sc");
+    if (head) { head.dataset.ready = "0"; head.dataset.q = query; head.hidden = !query.trim(); if (query.trim()) head.textContent = `Results for \u201C${query}\u201D`; }
+    if (!query.trim()) { if (head) head.hidden = true; sc.innerHTML = ""; sc._segs = []; sc.innerHTML = emptyState("Search " + esc(src().name), `${fmtN(D.live.length)} channels, ${fmtN(D.movies.length)} movies and ${fmtN(D.shows.length)} shows.`); return; }
+    const q = query, s = seq;
+    searchReady.then(() => { if (s !== searchSeq) return; worker.postMessage({ cmd: "search", q, seq: s }); });
+  };
+  const box = $("#q");
+  box.oninput = () => { query = box.value; if ($("#sHead") && query.trim()) { $("#sHead").hidden = false; $("#sHead").dataset.q = query; $("#sHead").dataset.ready = "0"; $("#sHead").textContent = `Results for \u201C${query}\u201D`; } clearTimeout(searchT); searchT = setTimeout(run, 150); };
+  run(); if (innerWidth >= 700) box.focus();
 }
 
 // ---------- setup + settings ----------
@@ -735,4 +773,4 @@ window.addEventListener("pagehide", saveProgress);
 initPlayer();
 if (storedGateOk()) { rememberGate(LS.get("gateTok", "")); afterGate(); }
 else renderGate();
-window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk, render, sortedView, sortOf, SORTS };
+window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk, render, sortedView, sortOf, SORTS, applySearch, get searchSeq() { return searchSeq; } };

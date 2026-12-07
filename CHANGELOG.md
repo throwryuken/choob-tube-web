@@ -1,4 +1,7 @@
 # Changelog
+## v0.2.2 (2026-12-07)
+- Search: a 4-digit year (1900–2099) matches movies whose parsed title year equals it (the same parser as the Year sort; the year is often only in `(1996)` and was being stripped out of the title). Those year hits are listed title A–Z, then any normal text matches. The results header always shows the full query and the movie count (`Results for “1996” · N movies`).
+- Search runs in the parse worker with a sequence number so a slower, older reply can never replace a newer query. The debounce reads the live input when it fires (not a stale closure). There is no typo-correction that would turn 1996 into 199 (that was the Android “Showing results for ‘199’” bug).
 ## v0.2.1 (2026-12-07)
 - On Demand bar on phones (344–430px): the sort control is icon-only (aria-label kept) and Movies/Shows counts use a compact form (15k, 1.1k), so the Shows chip is no longer clipped by the right-edge fade.
 ## v0.2.0 (2026-12-07)

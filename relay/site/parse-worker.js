@@ -106,6 +106,50 @@ function orderOf(items, kind) {
 }
 function buildOrders(movies, shows) { return { v: ORD_V, m: orderOf(movies), s: orderOf(shows) }; }
 
+const yearTok = /^(?:19|20)\d{2}$/;
+const yearOfItem = (o) => (o.y != null ? o.y : +((String(o.n || "").match(yearRx) || [])[1] || 0));
+const normQ = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ");
+let SEARCH = null;
+function loadSearch(d) {
+  SEARCH = {
+    live: d.live || [],
+    movies: d.movies || [],
+    shows: d.shows || [],
+  };
+  return { ok: true, n: SEARCH.live.length + SEARCH.movies.length + SEARCH.shows.length };
+}
+function searchCatalog(q, seq) {
+  const raw = String(q || "");
+  const toks = normQ(raw).split(" ").filter(Boolean);
+  if (!toks.length || !SEARCH) return { seq, q: raw, items: [], movieYears: 0, n: 0 };
+  const yearN = toks.filter((t) => yearTok.test(t)).map(Number).find((y) => y >= 1900 && y <= 2099) || 0;
+  const rest = toks.filter((t) => !(yearN && t === String(yearN)));
+  const bareYear = yearN && rest.length === 0;
+  const yearHits = [];
+  if (yearN) {
+    for (const m of SEARCH.movies) if (yearOfItem(m) === yearN) yearHits.push(m);
+    yearHits.sort((a, b) => coll.compare(tkey(a.n), tkey(b.n)) || a.k.localeCompare(b.k));
+  }
+  const seen = new Set(yearHits.map((o) => o.k));
+  const text = [];
+  const test = (o, kind) => {
+    if (seen.has(o.k)) return;
+    const n = " " + normQ(o.n);
+    let sc = 0;
+    for (const t of toks) { const i = n.indexOf(t); if (i < 0) return; sc += n.indexOf(" " + t) >= 0 ? 2 : 1; }
+    sc += (n.startsWith(" " + toks[0]) ? 3 : 0) + (kind === "l" ? 1 : 0);
+    text.push([sc, o.k, kind, o.n.length]);
+  };
+  for (const c of SEARCH.live) test(c, "l");
+  for (const m of SEARCH.movies) test(m, "m");
+  for (const s of SEARCH.shows) test(s, "s");
+  text.sort((a, b) => b[0] - a[0] || a[3] - b[3]);
+  const items = yearHits.map((o) => ({ k: o.k, kind: "m", year: true })).concat(text.map((x) => ({ k: x[1], kind: x[2] })));
+  const cap = bareYear ? yearHits.length + Math.min(2000, text.length) : Math.min(2000, items.length);
+  return { seq, q: raw, items: items.slice(0, cap), movieYears: yearHits.length, n: Math.min(cap, items.length) };
+}
+
+
 const xt = (s) => { // XMLTV "20261207120000 +0000"
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/.exec(s || ""); if (!m) return 0;
   let t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
@@ -159,8 +203,10 @@ onmessage = async (e) => {
   const { id, cmd } = e.data;
   try {
     let result;
-    if (cmd === "m3u") result = await parseM3u(e.data.url, e.data.headers);
+    if (cmd === "m3u") { result = await parseM3u(e.data.url, e.data.headers); if (result) loadSearch(result); }
     else if (cmd === "index") result = buildOrders(e.data.movies || [], e.data.shows || []);
+    else if (cmd === "loadSearch") result = loadSearch(e.data);
+    else if (cmd === "search") { postMessage({ type: "search", ...(searchCatalog(e.data.q, e.data.seq)) }); return; }
     else if (cmd === "epg") result = await parseEpg(e.data.url, e.data.headers, e.data.wanted, e.data.names);
     else if (cmd === "key") result = e.data.names.map((s) => key(clean(s)));
     postMessage({ type: "done", id, result });

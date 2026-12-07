@@ -291,3 +291,5 @@
   .ctw-vodbar .chips{padding-right:0;overflow:visible}
   .ctw-vodbar .ctw-fade-x::after{content:none}
 }
+
+.shead{flex:none;padding:8px var(--ct-safe-x,16px);font:var(--fs-meta)/var(--lh-meta) var(--ct-font);color:var(--ct-muted)}
