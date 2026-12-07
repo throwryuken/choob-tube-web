@@ -14,6 +14,10 @@ fi
 # CHOOB TUBE WEB: also the backend PIN/admin token values (never printed)
 BS=${CT_BACKEND_SECRETS:-/workspace/choob-tube-data/backend-secrets.txt}
 if [ -f "$BS" ]; then mapfile -t -O "${#PATS[@]}" PATS < <(grep -E '^[A-Z_]+=' "$BS" | cut -d= -f2- | grep -E '^.{4,}$'); fi
+# Page-access PIN (git-ignored local files only; never committed)
+for PP in "${CT_PAGE_PIN:-/workspace/choob-tube-data/page-pin.txt}" "$(git rev-parse --show-toplevel)/.local/page-pin.txt"; do
+  if [ -f "$PP" ]; then mapfile -t -O "${#PATS[@]}" PATS < <(tr -d '\r' < "$PP" | grep -E '^.{4,}$' | grep -v '^#'); fi
+done
 args=(); for p in "${PATS[@]}"; do args+=(-e "$p"); done
 if git grep -n -I -F --cached "${args[@]}" >/dev/null 2>&1; then
   echo "secret-scan: FAILED - provider URL material found in:"; git grep -l -I -F --cached "${args[@]}" | sort -u; exit 1

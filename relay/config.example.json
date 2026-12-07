@@ -1,0 +1,6 @@
+{
+  "bind": "127.0.0.1",
+  "port": 8766,
+  "lan": false,
+  "site_dir": "site"
+}

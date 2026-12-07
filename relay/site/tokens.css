@@ -1,0 +1,118 @@
+/* CHOOB TUBE tokens v2.0 "Channel 62 Phosphor" (2026-12-07, Art Director, art-pass-v1).
+   EXTENDS spec/tokens.css v1.0: every v1 --ct-* name is kept (values remapped) so existing
+   Compose mappings still compile; new tokens are added below each group.
+   Source of the look: CHANNEL 62 kit (crt-ident-gen/src/template.html --c62-*) + CHANNEL 62
+   cyan phosphor (phosphor.js PH_CORE31.cyan = .243/.902/.941 -> #3EE6F0), which is the colour
+   of Jacob's CHOOB TUBE intro ident. Android: 1 CSS px = 1 dp (type in sp).
+   Changelog: v2.0 - navy/orange patch palette -> C62 black + cyan phosphor; cream stitch focus
+   -> phosphor ring; Share Tech Mono labels; centered-control + button-state tokens; scanline,
+   glow, gesture-HUD tokens; 6-tab nav. */
+@font-face{font-family:"Share Tech Mono";src:url("assets/ShareTechMono-Regular.ttf")}
+:root{
+  /* ---- palette: neutrals (CHANNEL 62 kit) ---- */
+  --ct-bg:#0A0B0F;            /* was #0B1530. app background = --c62-bg */
+  --ct-surface:#12141A;       /* cards, rows, guide cells, bottom nav */
+  --ct-surface-2:#1A1D25;     /* raised: now-cell, sheets, search field, chips */
+  --ct-line:#2A2F3A;          /* 1dp borders, guide grid lines (decorative) */
+  --ct-text:#E8EAF0;          /* body + titles (16.35:1 on bg) */
+  --ct-muted:#A0A8B8;         /* secondary text (8.23:1 on bg). NEVER over video */
+  /* ---- palette: phosphor (brand) ---- */
+  --ct-phosphor:#3EE6F0;      /* NEW. primary accent: primary button, active tab, focus ring, progress, links */
+  --ct-phosphor-hot:#DBFFFF;  /* NEW. 1dp highlight on top edge of lit elements, scrub bubble core */
+  --ct-phosphor-press:#22BFCB;/* NEW. pressed primary */
+  --ct-phosphor-deep:#0B6E80; /* NEW. selected-chip border, inactive progress buffered */
+  --ct-phosphor-tint:#183138; /* NEW. = phosphor 14% over surface: selected chip / selected row bg */
+  --ct-on-phosphor:#021216;   /* NEW. text/icons on phosphor (12.52:1) */
+  --ct-amber:#FFB000;         /* NEW. CHANNEL 62 amber P3: favorites star, guide now-line, "upcoming" */
+  --ct-on-amber:#1A1000;
+  --ct-live:#E5243B;          /* was #D0363D. LIVE badge bg only; text #FFFFFF (4.52:1) */
+  --ct-on-live:#FFFFFF;
+  --ct-error:#FF8A73;         /* NEW. error text/border (8.56:1 on bg) */
+  --ct-disabled-bg:#1A1D25; --ct-disabled-text:#7D8698; /* 4.60:1 */
+  --ct-video-text-2:#D5DAE3;  /* NEW. secondary text over video scrim (6.62:1 worst case) */
+  /* v1 aliases (kept so v1 code compiles; do not use in new code) */
+  --ct-blue:var(--ct-phosphor-deep); --ct-orange:var(--ct-phosphor); --ct-orange-press:var(--ct-phosphor-press);
+  --ct-cream:var(--ct-phosphor);     --ct-tan:var(--ct-amber);        --ct-on-orange:var(--ct-on-phosphor);
+  /* scrims */
+  --ct-scrim:linear-gradient(180deg,rgba(10,11,15,0) 0%,rgba(10,11,15,.85) 70%,#0A0B0F 100%);
+  --ct-video-scrim-top:linear-gradient(180deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,0) 100%);   /* 120dp tall */
+  --ct-video-scrim-bottom:linear-gradient(0deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.72) 55%,rgba(0,0,0,0) 100%); /* 240dp tall */
+  --ct-video-dim:rgba(0,0,0,.35); /* full-frame dim while overlay is visible */
+  --ct-hud-bg:rgba(10,11,15,.82); /* gesture HUD pills */
+  --ct-track:#3A404D;          /* NEW. progress/seek/volume track (fill 6.82:1 against it) */
+
+  /* ---- type ---- */
+  --ct-font:"Inter",system-ui,sans-serif;               /* titles, body (bundled inter_*.ttf) */
+  --ct-font-mono:"Share Tech Mono",ui-monospace,monospace; /* NEW. labels, section heads, clocks, timecodes, badges */
+  --ct-font-num:"Share Tech Mono",ui-monospace,monospace;
+  /* phone scale (sp). Minimum 12 anywhere, body 14. */
+  --fs-display:28px; --lh-display:34px;  /* Inter 700: hero title */
+  --fs-h1:22px; --lh-h1:28px;            /* Inter 700: screen title */
+  --fs-h2:14px; --lh-h2:20px;            /* MONO, UPPERCASE, letter-spacing .12em, phosphor: section heads */
+  --fs-title:16px; --lh-title:22px;      /* Inter 600: card/row titles */
+  --fs-body:14px; --lh-body:20px;        /* Inter 400 */
+  --fs-meta:13px; --lh-meta:18px;        /* Inter 400 muted */
+  --fs-label:12px; --lh-label:16px;      /* MONO uppercase .08em: nav labels, chips meta, timecodes */
+  --fs-badge:12px;                       /* MONO uppercase .08em, badge height 20 */
+  --fs-button:15px;                      /* Inter 600, letter-spacing .02em */
+
+  /* ---- spacing (4dp grid) ---- */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px;
+  --ct-safe-x:16px;           /* phone side margin */
+  /* ---- shape ---- */
+  --ct-radius:12px;           /* was 16. cards, sheets, hero */
+  --ct-radius-sm:8px;         /* tile art, inputs, guide cells, badges 4 */
+  --ct-pill:999px;            /* buttons, chips, search field, HUD pills */
+  --ct-cut:16px;              /* diamond-cut top-right corner kept on tiles (nod to the patch/diamond) */
+  /* ---- controls ---- */
+  --ct-tap:48px;              /* min hit box every control (Android 48dp) */
+  --ct-btn-h:48px; --ct-btn-h-sm:40px; /* sm visual 40 but hit box still 48 */
+  --ct-btn-max:360px;         /* centered button max width */
+  --ct-btn-pad-x:24px;
+  --ct-icon:24px; --ct-icon-sm:20px; --ct-icon-xl:40px;
+  --ct-transport-main:72px;   /* player play/pause circle */
+  --ct-transport-side:56px;   /* player 30s circles */
+  --ct-transport-gap:40px;
+  /* ---- glow / phosphor ---- */
+  --ct-glow-text:0 0 6px rgba(62,230,240,.55);           /* phosphor text: section heads, active tab label, logo */
+  --ct-glow-sm:0 0 8px rgba(62,230,240,.35);            /* active chip, progress fill */
+  --ct-glow-md:0 0 16px rgba(62,230,240,.45);           /* focus, primary button */
+  --ct-glow-amber:0 0 6px rgba(255,176,0,.55);
+  --ct-shadow-1:0 2px 8px rgba(0,0,0,.45);              /* cards */
+  --ct-shadow-2:0 8px 24px rgba(0,0,0,.6);              /* sheets, HUD */
+  --ct-scanlines:repeating-linear-gradient(180deg,rgba(0,0,0,.22) 0 1px,rgba(0,0,0,0) 1px 3px); /* 3dp period */
+  --ct-scanline-opacity:1;
+  --ct-vignette:radial-gradient(ellipse at 50% 40%,rgba(62,230,240,.05) 0%,rgba(0,0,0,0) 55%,rgba(0,0,0,.35) 100%);
+  /* ---- focus: ONE style everywhere (touch keyboard focus, D-pad, Shield) ---- */
+  --ct-focus-ring:0 0 0 2px var(--ct-bg),0 0 0 4px var(--ct-phosphor),0 0 16px 2px rgba(62,230,240,.45);
+  --ct-stitch:2px solid var(--ct-phosphor); --ct-stitch-offset:2px; /* v1 names, now solid */
+  --ct-focus-glow:0 0 16px rgba(62,230,240,.45);
+  --ct-focus-scale:1.04;       /* TV only; 1 on phone */
+  /* ---- motion ---- */
+  --ct-ease:cubic-bezier(.2,.8,.2,1); --ct-dur:160ms; --ct-dur-overlay:200ms; --ct-overlay-hide:3500ms;
+}
+/* TV (Shield 1920x1080 px; dp = px/2): v1 values kept, new mono sizes */
+.ct-tv{--ct-safe-x:96px;--ct-safe-y:54px;--fs-display:56px;--fs-h1:40px;--fs-h2:24px;--fs-title:28px;--fs-body:24px;--fs-meta:22px;--fs-label:22px;--fs-badge:18px;--tile-w:352px;--tile-h:198px;--tile-gap:24px;--row-gap:40px;--ct-focus-scale:1.06}
+.ct-cover{--ct-safe-x:16px;--tile-w:200px;--tile-h:112px;--tile-gap:12px;--row-gap:28px;--ct-focus-scale:1}
+.ct-inner{--ct-safe-x:24px;--tile-w:240px;--tile-h:135px;--tile-gap:16px;--row-gap:32px;--ct-focus-scale:1}
+
+/* ---- reference components (spec for Compose; markup used by the mockups) ---- */
+.ct-actions{display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);width:100%;padding:0 var(--ct-safe-x);box-sizing:border-box}
+.ct-actions>.ct-btn{width:100%;max-width:var(--ct-btn-max)}
+.ct-actions--row{flex-direction:row;justify-content:center;flex-wrap:wrap}
+.ct-actions--row>.ct-btn{width:auto;flex:1 1 0;max-width:172px}
+.ct-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);min-height:var(--ct-btn-h);padding:0 var(--ct-btn-pad-x);border-radius:var(--ct-pill);font:600 var(--fs-button)/1 var(--ct-font);letter-spacing:.02em;border:1.5px solid transparent;box-sizing:border-box;text-align:center}
+.ct-btn--primary{background:var(--ct-phosphor);color:var(--ct-on-phosphor);box-shadow:var(--ct-glow-md)}
+.ct-btn--secondary{background:var(--ct-surface-2);color:var(--ct-phosphor);border-color:var(--ct-phosphor)}
+.ct-btn--ghost{background:transparent;color:var(--ct-phosphor)}
+.ct-btn:focus-visible{outline:none;box-shadow:var(--ct-focus-ring)}
+.ct-btn--primary:active{background:var(--ct-phosphor-press);transform:scale(.97);box-shadow:none}
+.ct-btn--secondary:active{background:var(--ct-phosphor-tint);transform:scale(.97)}
+.ct-btn:disabled,.ct-btn.is-disabled{background:var(--ct-disabled-bg);color:var(--ct-disabled-text);border-color:transparent;box-shadow:none}
+.ct-btn.is-error{background:var(--ct-surface-2);color:var(--ct-error);border-color:var(--ct-error);box-shadow:none}
+.ct-icon-btn{width:var(--ct-tap);height:var(--ct-tap);border-radius:50%;display:inline-grid;place-items:center;color:var(--ct-text);background:transparent}
+.ct-chip{height:36px;padding:0 var(--sp-4);border-radius:var(--ct-pill);background:var(--ct-surface-2);color:var(--ct-text);font:500 14px/36px var(--ct-font);border:1px solid var(--ct-line)}
+.ct-chip.is-selected{background:var(--ct-phosphor-tint);color:var(--ct-phosphor);border-color:var(--ct-phosphor);box-shadow:var(--ct-glow-sm)}
+.ct-h2{font:var(--fs-h2)/var(--lh-h2) var(--ct-font-mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ct-phosphor);text-shadow:var(--ct-glow-text)}
+.ct-badge-live{height:20px;padding:0 6px;border-radius:4px;background:var(--ct-live);color:var(--ct-on-live);font:var(--fs-badge)/20px var(--ct-font-mono);letter-spacing:.08em}
+.ct-scanlines::after{content:"";position:absolute;inset:0;background:var(--ct-scanlines);pointer-events:none;border-radius:inherit}

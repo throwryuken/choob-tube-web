@@ -2,6 +2,7 @@
 """CHOOB TUBE WEB smoke test (headless Chrome via Playwright) against the local synthetic stack (tools/dev-up.sh).
 Never prints stream URLs: only counts, timings and pass/fail."""
 import json, os, sys, time
+import hashlib
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = open(os.path.join(ROOT, ".sitepath")).read().strip()
@@ -12,6 +13,23 @@ R = {"pass": [], "fail": [], "metrics": {}}
 def ok(name, cond, extra=""):
     (R["pass"] if cond else R["fail"]).append(name + (f" ({extra})" if extra else "")); print(("PASS " if cond else "FAIL ") + name, extra, flush=True)
 LONGTASK = "window.__lt=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.__lt.push(e.duration)}).observe({entryTypes:['longtask']});"
+# Page-gate tests use a FAKE pin and a matching hash override. The real page PIN is never used here.
+GATE_FAKE = "2468"
+_GATE_SALT = "11" * 16
+_GATE_ITER = 10000
+_GATE_HASH = hashlib.pbkdf2_hmac("sha256", GATE_FAKE.encode(), bytes.fromhex(_GATE_SALT), _GATE_ITER).hex()
+GATE_OVERRIDE = (
+    LONGTASK
+    + f";window.__GATE_OVERRIDE={{v:1,iter:{_GATE_ITER},salt:'{_GATE_SALT}',hash:'{_GATE_HASH}'}};"
+)
+def open_gate(pg, pin=GATE_FAKE, expect_ok=True):
+    pg.wait_for_selector("#fGate")
+    pg.fill("#gatePin", pin)
+    pg.click("#fGate [type=submit]")
+    if expect_ok:
+        pg.wait_for_selector("#fBackend, #view .ct-h2, #view .row, #view .empty", timeout=15000)
+    else:
+        pg.wait_for_selector("#gErr")
 def tab(pg, t):
     pg.click(f"#{'tabsWide' if pg.viewport_size['width'] >= 1000 else 'tabsBottom'} [data-tab={t}]"); pg.wait_for_timeout(250)
 def scroll_last(pg, sel_item, label):
@@ -29,8 +47,22 @@ def run():
             errs = []
             pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
             pg.on("pageerror", lambda e: errs.append(str(e)))
-            pg.add_init_script(LONGTASK)
-            pg.goto(SITE); pg.wait_for_selector("#fBackend")
+            pg.add_init_script(GATE_OVERRIDE)
+            pg.goto(SITE); pg.wait_for_selector("#fGate")
+            if w == 1280:
+                pg.screenshot(path=f"{SHOTS}/gate-{tag}.png")
+                # wrong pin stays on the gate
+                open_gate(pg, "0000", expect_ok=False)
+                err = pg.locator("#gErr").inner_text()
+                ok(f"{tag} wrong page PIN is rejected", "Wrong" in err or "wrong" in err.lower() or "PIN" in err)
+                open_gate(pg, GATE_FAKE, expect_ok=True)
+                ok(f"{tag} fake page PIN opens the setup screen", pg.locator("#fBackend").count() == 1)
+                # memory: reload should skip the gate
+                pg.reload(); pg.wait_for_selector("#fBackend, #view .row", timeout=15000)
+                ok(f"{tag} page PIN is remembered in localStorage", pg.locator("#fGate").count() == 0)
+            else:
+                open_gate(pg, GATE_FAKE, expect_ok=True)
+            pg.wait_for_selector("#fBackend")
             if w == 1280: pg.screenshot(path=f"{SHOTS}/setup-{tag}.png")
             pg.fill("[name=backend]", BACK); pg.fill("[name=pin]", PIN); t0 = time.time(); pg.click("#fBackend [type=submit]")
             pg.wait_for_function("window.__ctw.D && window.__ctw.D.live.length>0", timeout=120000); t1 = time.time()

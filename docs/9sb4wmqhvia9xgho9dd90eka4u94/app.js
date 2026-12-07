@@ -1,7 +1,7 @@
 // CHOOB TUBE WEB v0.1.0 — secret-free shell. Backend URL, token and own-source links live only in this browser's localStorage.
 // VD no-poll rule: no setInterval anywhere; data refreshes only on open (when stale) or the refresh button.
 "use strict";
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const I = {
@@ -25,6 +25,93 @@ const LS = {
 };
 let cfg = LS.get("cfg", null); // {backend, token, device, sources:[{id,name,kind,m3u,epg}], active}
 const saveCfg = () => LS.set("cfg", cfg);
+let gated = false;
+
+// ---------- page-access PIN gate (hash is in gate-hash.js; the PIN is not in the repo) ----------
+const gateSpec = () => window.__GATE_OVERRIDE || window.CTW_GATE || null;
+const b64toU8 = (hex) => new Uint8Array(hex.match(/.{2}/g).map((b) => parseInt(b, 16)));
+const u8toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function pbkdf2Hex(pin, saltHex, iter) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64toU8(saltHex), iterations: iter }, key, 256);
+  return u8toHex(bits);
+}
+const hexEqual = (a, b) => {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
+async function hashOk(pin) {
+  const g = gateSpec(); if (!g) return false;
+  try { return hexEqual(await pbkdf2Hex(pin, g.salt, g.iter), g.hash); } catch { return false; }
+}
+const isLoopback = () => ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+function rememberGate(token) {
+  const g = gateSpec();
+  if (g) LS.set("gate", g.hash);
+  if (token) LS.set("gateTok", token);
+  gated = true;
+  document.body.classList.remove("is-locked");
+}
+function storedGateOk() {
+  const g = gateSpec();
+  return !!(g && LS.get("gate", "") === g.hash);
+}
+async function callGate(pin, backend) {
+  const r = await fetch(backend.replace(/\/+$/, "") + "/v1/gate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin }) });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (r.status === 429) throw new Error(j.error || "Too many tries. Wait 15 minutes and try again.");
+  if (!r.ok) { const e = new Error(j.error || "Wrong PIN"); e.status = r.status; throw e; }
+  return j.token;
+}
+function applyRelaySession(token, backend) {
+  const old = cfg || { sources: [] };
+  const sources = old.sources.some((s) => s.id === "default") ? old.sources : [{ id: "default", name: "Default", kind: "backend" }, ...old.sources.filter((s) => s.id !== "default")];
+  cfg = { ...old, backend, token, device: old.device || { name: "Web browser" }, sources, active: old.active || "default" };
+  saveCfg();
+}
+async function submitGate(pin) {
+  let backend = (cfg && cfg.backend) ? cfg.backend.replace(/\/+$/, "") : "";
+  // The relay serves the app at "/", port 8766. The Pages / preview build lives under a long path, so don't call /v1/gate there.
+  if (!backend && isLoopback() && (location.port === "8766" || location.pathname === "/" || location.pathname === "/index.html")) backend = location.origin;
+  if (backend) {
+    try {
+      const token = await callGate(pin, backend);
+      applyRelaySession(token, backend);
+      rememberGate(token);
+      return "relay";
+    } catch (e) {
+      // Wrong PIN / lockout from a real relay or configured backend must not fall through to the public hash.
+      if (e.status === 401 || e.status === 429) throw e;
+      if (cfg && cfg.backend && e.status && e.status < 500 && e.status !== 404 && e.status !== 503) throw e;
+      /* no /v1/gate (Pages, or a static preview): fall through to the hash */
+    }
+  }
+  if (await hashOk(pin)) { rememberGate(); return "hash"; }
+  throw new Error("Wrong PIN");
+}
+function renderGate() {
+  document.body.classList.add("is-locked");
+  const v = $("#view");
+  v.innerHTML = `<div class="gate"><img class="logo" src="assets/ct_logo_wordmark.svg" alt="CHOOB TUBE" width="101" height="38">
+    <div class="ct-h2" style="text-align:center">Enter the page PIN</div>
+    <p class="note" style="text-align:center">This keeps casual visitors out of the page. It is not a substitute for the backend or relay lock.</p>
+    <form id="fGate"><label class="field"><span>PIN</span><input id="gatePin" name="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus></label>
+    <div class="err" id="gErr"></div>
+    <div class="ct-actions"><button class="ct-btn ct-btn--primary" type="submit">Open</button></div></form></div>`;
+  $("#fGate").onsubmit = async (e) => {
+    e.preventDefault();
+    $("#gErr").textContent = "";
+    try { await submitGate(String(new FormData(e.target).get("pin") || "")); afterGate(); }
+    catch (er) { $("#gErr").textContent = er.message; }
+  };
+}
+function afterGate() {
+  document.body.classList.remove("is-locked");
+  render();
+  if (cfg) loadSource();
+}
+
 const src = () => cfg && (cfg.sources.find((s) => s.id === cfg.active) || cfg.sources[0]);
 const favs = (sid = src().id) => LS.get("fav." + sid, []);
 const setFavs = (list, sid = src().id) => LS.set("fav." + sid, list);
@@ -473,6 +560,6 @@ $("#btnGear").onclick = settingsSheet;
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg && D && tab === "guide") render(); }); // redraw on return; no polling
 window.addEventListener("pagehide", saveProgress);
 initPlayer();
-render();
-if (cfg) loadSource();
-window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION };
+if (storedGateOk()) { rememberGate(LS.get("gateTok", "")); afterGate(); }
+else renderGate();
+window.__ctw = { get D() { return D; }, get cfg() { return cfg; }, favs, VERSION, submitGate, hashOk };

@@ -1,4 +1,9 @@
 # Changelog
+## v0.1.1 (2026-12-07)
+- Page-access PIN gate (Channel 62 skin) before setup. Repo holds only a salted PBKDF2-SHA256 hash; the PIN is remembered in localStorage. Smoke tests use a fake PIN and a hash override.
+- Local Python relay (`relay/`) for throwryukenPC: server-side PIN with a 5-try / 15-minute lockout, playlist/guide/stream proxy (HLS rewrite, Range, CORS + Private-Network-Access), serves the app at http://127.0.0.1:8766/. Secrets stay in a local file (DPAPI on Windows). Logs never include URLs.
+- `install-relay.ps1` copies the relay to the desktop created-apps folder, adds a Startup shortcut, and starts it.
+- No Worker /v1/gate and no Cloudflare deploy (Jacob: $0, stay off the Valley Designs account).
 ## v0.1.0 (2026-12-07)
 - First web build: setup (backend+PIN or own playlist), Home, Guide, On Demand, Sports, Favorites, Search; source pill/refresh/gear on every tab.
 - Parse worker for M3U + XMLTV (streamed), IndexedDB cache, virtualized lists and guide grid; every list reaches its last item.

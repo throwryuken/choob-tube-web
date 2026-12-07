@@ -1,12 +1,18 @@
 # NOTES (resume point)
-State 2026-12-07 ~8:05 AM MT: v0.1.0 tagged and pushed; Pages on (main:/docs). Smoke 81/81 on the synthetic stack.
+State 2026-12-07 ~8:25 AM MT: v0.1.1 page PIN + local relay. Cloudflare paid Worker / second account scrapped ($0). No deploy to valleydesigns. No Worker /v1/gate.
 
-## Proxy status: written, tested locally, NOT deployed / NOT enabled
-- Code: choob-tube repo commit c9b911b (`backend/src/index.js`, `backend/test/proxy.test.mjs`). Off unless the Worker var `PROXY_ENABLED=1`.
-- Why not deployed: Cloudflare's CDN terms say video served via the CDN must use a paid service (Developer Platform, Stream, Images). A free-plan Worker relaying a third-party IPTV stream is a grey area, and the Worker lives on the valleydesigns account. Needs Jacob's call. Also untested: whether the provider accepts connections from Cloudflare IPs, and its connection limit.
-- Free plan: 100k requests/day, 10 ms CPU/request (streaming a body through is I/O, not CPU), 50 subrequests/request. MPEG-TS live = 1 long request per play; HLS = 1 request per segment (~1,800/hour at 2 s segments), so ~55 hours of HLS a day on free.
-- Without the proxy, the hosted site can only use own-source links that are https + CORS-enabled.
+## How Jacob uses it
+- On throwryukenPC, with the relay running: open http://127.0.0.1:8766/ and enter the page PIN.
+- One-line start (from the relay folder): `pyw -3 choob_tube_relay.pyw`
+- Fallback: `pythonw choob_tube_relay.pyw`
+- Install dir: `C:\Users\jacob\OneDrive\Desktop\created apps\CHOOB TUBE Web\relay\`
+- Pages URL still works as a shell: after the client PIN, set backend to http://127.0.0.1:8766 and the same page PIN. The PC must be on.
+- The page PIN is in `/workspace/choob-tube-data/page-pin.txt` (gitignored). It is not in the repo.
 
-## Resume list
-- If Jacob approves: deploy the Worker (`cd /workspace/choob-tube/backend && wrangler deploy`), then `wrangler` var PROXY_ENABLED=1 (add to wrangler.toml [vars] or dashboard), then test one real stream from the hosted page (never log the URL).
-- Pending polish: Art Director pass on desktop layout; ±30 button labels; guide day-jump; team/league filters on Sports; fuzzy typo search.
+## Caveat
+The Pages hash gate is casual only (public repo, short PIN). The relay's server-side check is the real lock.
+
+## Not done / later
+- Art Director desktop polish.
+- Real-stream test through the PC relay (run once the installer has been applied on throwryukenPC).
+- Pending PC copies of CHOOB TUBE APKs if time allows.

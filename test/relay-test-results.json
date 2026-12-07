@@ -1,0 +1,22 @@
+{
+ "pass": [
+  "health is public",
+  "proxy list needs auth",
+  "CORS + Private-Network-Access on preflight",
+  "wrong PIN is 401",
+  "5 wrong PINs then lockout (429)",
+  "right PIN is also locked during the lockout",
+  "right PIN returns a session token",
+  "playlist proxy",
+  "guide proxy",
+  "config does not leak source links",
+  "MP4 Range",
+  "MPEG-TS",
+  "HLS playlist rewritten through the proxy",
+  "HLS segment through rewritten link",
+  "foreign host is 403",
+  "serves the web app",
+  "relay log has no http URLs"
+ ],
+ "fail": []
+}

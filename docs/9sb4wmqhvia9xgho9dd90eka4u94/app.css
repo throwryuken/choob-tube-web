@@ -138,3 +138,9 @@ svg{width:var(--ct-icon);height:var(--ct-icon);fill:currentColor;flex:none}
 @media (min-width:3400px){#app{height:calc(100vh / 2)}}
 @media (min-width:2400px){#player{height:calc(100vh / 1.5);width:calc(100vw / 1.5)}}
 @media (min-width:3400px){#player{height:calc(100vh / 2);width:calc(100vw / 2)}}
+
+/* page-access PIN gate: hide the app chrome until the gate passes */
+body.is-locked #top, body.is-locked #tabsBottom, body.is-locked #status {display:none}
+body.is-locked #view {flex:1}
+.gate{margin:auto;width:100%;max-width:420px;padding:var(--sp-6) var(--ct-safe-x)}
+.gate .logo{height:40px;width:auto;display:block;margin:0 auto var(--sp-5);filter:drop-shadow(0 0 6px rgba(62,230,240,.55))}
