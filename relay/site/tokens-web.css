@@ -289,3 +289,12 @@
 @media (pointer:coarse){.fs-thumb::before{width:8px;opacity:.6}}
 .fs-bubble{position:absolute;top:0;right:36px;display:none;min-width:48px;max-width:220px;height:40px;padding:0 14px;border-radius:12px;background:var(--ct-surface-2);border:1.5px solid var(--ct-phosphor);box-shadow:var(--ct-glow-sm);color:var(--ct-phosphor);font:700 20px/37px var(--ct-font-mono);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .fs.is-drag .fs-bubble{display:block}
+
+.ctw-n-short{display:none}
+@media (max-width:430px){
+  .ctw-n-full{display:none}.ctw-n-short{display:inline}
+  .ctw-sort-s{display:none}
+  .ctw-sort{width:var(--ct-tap);min-width:var(--ct-tap);padding-inline:0;justify-content:center;gap:0}
+  .ctw-vodbar .chips{padding-right:0;overflow:visible}
+  .ctw-vodbar .ctw-fade-x::after{content:none}
+}

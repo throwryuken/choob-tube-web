@@ -1,4 +1,6 @@
 # Changelog
+## v0.2.1 (2026-12-07)
+- On Demand bar on phones (344–430px): the sort control is icon-only (aria-label kept) and Movies/Shows counts use a compact form (15k, 1.1k), so the Shows chip is no longer clipped by the right-edge fade.
 ## v0.2.0 (2026-12-07)
 - Sort for On Demand (Movies and Shows, each remembered separately): Recently added (playlist order), Title A–Z / Z–A, Year newest / oldest, Genre / category, and Rating only when the playlist carries one. Orders are built over the whole catalog in the parse worker and stored in the IndexedDB catalog record; the page only indexes into them. Older caches get the index built once on open. Choice is saved in `ctw.vodsort` with a version key and falls back to Recently added when invalid.
 - Fast scroll: a draggable thumb on every virtual list (Home, Guide, On Demand, Sports, Favorites, Search), mouse and touch, with a bubble (letter, year, genre or position, matching the sort). Wheel and touch scrolling stay as they were. PageUp / PageDown / Home / End scroll the current list. No timers.

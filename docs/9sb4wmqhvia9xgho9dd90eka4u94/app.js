@@ -1,7 +1,7 @@
 // CHOOB TUBE WEB v0.1.0 — secret-free shell. Backend URL, token and own-source links live only in this browser's localStorage.
 // VD no-poll rule: no setInterval anywhere; data refreshes only on open (when stale) or the refresh button.
 "use strict";
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const I = {
@@ -474,7 +474,9 @@ function sortSheet() {
 }
 function vVod(v) {
   const id = sortOf(vodKind), view = sortedView(vodKind, id); const sl = SORTS.find((s) => s[0] === view.id);
-  v.innerHTML = `<div class="ctw-vodbar"><div class="ctw-fade-x"><div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${fmtN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${fmtN(D.shows.length)}</button></div></div><button class="ct-chip ctw-sort" data-sort="1" aria-haspopup="dialog" aria-label="Sort ${vodKind}: ${sl[1]}">${svg("sort")}<span class="ctw-sort-l">Sort: ${sl[1]}</span><span class="ctw-sort-s">${sl[2]}</span></button></div><div class="scroll" id="sc"></div>`;
+  const cn = (n) => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (Math.round(n / 100) / 10) + "k" : String(n);
+  const chipN = (n) => `<span class="ctw-n-full">${fmtN(n)}</span><span class="ctw-n-short">${cn(n)}</span>`;
+  v.innerHTML = `<div class="ctw-vodbar"><div class="ctw-fade-x"><div class="chips"><button class="ct-chip${vodKind === "movies" ? " is-selected" : ""}" data-vod="movies">Movies · ${chipN(D.movies.length)}</button><button class="ct-chip${vodKind === "shows" ? " is-selected" : ""}" data-vod="shows">Shows · ${chipN(D.shows.length)}</button></div></div><button class="ct-chip ctw-sort" data-sort="1" aria-haspopup="dialog" aria-label="Sort ${vodKind}: ${sl[1]}">${svg("sort")}<span class="ctw-sort-l">Sort: ${sl[1]}</span><span class="ctw-sort-s">${sl[2]}</span></button></div><div class="scroll" id="sc"></div>`;
   if (!view.n) { $("#sc").innerHTML = emptyState("Nothing on demand", "This source has no " + vodKind + ".", "vod"); return; }
   vlist($("#sc"), { count: view.n, render: (i, st) => vodTile(view.at(i), st), label: (i, n) => sortLabel(view.at(i), view.id, i, n), grid: { minW: innerWidth < 1024 ? 140 : 176, gap: innerWidth < 1024 ? 12 : 16, pad: innerWidth < 1024 ? 16 : 32, ratio: 1.5, extra: 44 } });
 }

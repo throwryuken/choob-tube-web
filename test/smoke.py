@@ -61,9 +61,38 @@ def thumb_drag(pg, frac, hold=False):
     target = tr["y"] + b["height"] / 2 + (tr["height"] - b["height"]) * frac
     pg.mouse.move(x, target, steps=10); pg.wait_for_timeout(200)
     if not hold: pg.mouse.up(); pg.wait_for_timeout(250)
+
+VODBAR_FIT = """() => {
+  const bar = document.querySelector('.ctw-vodbar'); if (!bar) return {ok:false, issues:['no bar']};
+  const fade = bar.querySelector('.ctw-fade-x'), sort = bar.querySelector('[data-sort]');
+  const chips = [...bar.querySelectorAll('[data-vod]')];
+  if (!sort || chips.length < 2) return {ok:false, issues:['missing sort or chips']};
+  const fr = fade.getBoundingClientRect(), st = getComputedStyle(fade, '::after'), sr = sort.getBoundingClientRect();
+  const cs = st.content ? st.content.replace(/["']/g,'') : 'none';
+  const fadeOn = cs !== 'none' && st.display !== 'none' && st.visibility !== 'hidden';
+  const fw = fadeOn ? (parseFloat(st.width) || 24) : 0;
+  const issues = [];
+  if (!(sort.getAttribute('aria-label') || '').toLowerCase().includes('sort')) issues.push('sort missing aria-label');
+  if (sr.right > innerWidth + 0.5) issues.push('sort overflows viewport');
+  for (const c of chips) {
+    const r = c.getBoundingClientRect(), name = c.dataset.vod;
+    if (c.scrollWidth > c.clientWidth + 1) issues.push(name + ' text clipped');
+    if (r.left < -0.5) issues.push(name + ' off left');
+    if (r.right > innerWidth + 0.5) issues.push(name + ' off right');
+    if (fw > 0 && r.right > fr.right - fw + 1) issues.push(name + ' under fade');
+    if (r.right > sr.left + 1) issues.push(name + ' overlaps sort');
+  }
+  return {ok:!issues.length, w:innerWidth, issues, labels:chips.map(c=>c.innerText.replace(/\\s+/g,' ').trim()), sortW:Math.round(sr.width)};
+}"""
+def check_vodbar(pg, tag, shot=False):
+    tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile, #view .ctw-vodbar", timeout=10000)
+    r = pg.evaluate(VODBAR_FIT)
+    ok(f"{tag} Movies/Shows + sort fit with no clipping", r.get("ok"), str(r))
+    if shot: pg.screenshot(path=f"{SHOTS}/sort-bar-{tag}.png")
 def sort_suite(pg, tag, w, h, shot):
     ev = pg.evaluate
     pg.evaluate("localStorage.removeItem('ctw.vodsort')"); tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile")
+    if w <= 430: check_vodbar(pg, tag, shot=True)
     ok(f"{tag} sort control is visible on On Demand", pg.locator("[data-sort]").is_visible() and ev("document.querySelector('[data-sort]').getBoundingClientRect().right<=innerWidth"))
     ok(f"{tag} default sort is Recently added (playlist order)", ev("__ctw.sortOf('movies')") == "recent")
     pg.click("[data-sort]"); pg.wait_for_selector("#sheet .ctw-sortopt")
@@ -267,7 +296,8 @@ def run():
                             pg.screenshot(path=f"{SHOTS}/{tn}-{etag}.png")
                     tab(pg, "ondemand"); pg.wait_for_selector("#sc .tile")
                     ok(f"{etag} sort chip fits and thumb shows", pg.evaluate("(()=>{const b=document.querySelector('[data-sort]').getBoundingClientRect();return b.width>0&&b.right<=innerWidth&&b.left>=0})()") and pg.locator(".fs-thumb").is_visible())
-                    if ew in (390, 1440): pg.screenshot(path=f"{SHOTS}/sort-bar-{etag}.png")
+                    if ew in (344, 360, 390): check_vodbar(pg, etag, shot=True)
+                    elif ew in (1440,): pg.screenshot(path=f"{SHOTS}/sort-bar-{etag}.png")
                     if ew == 390: touch_drag(pg, etag)
                     if ew in (390, 1440):
                         tab(pg, "search"); pg.fill("#q", "Test Movie 00002"); pg.wait_for_timeout(500); pg.click("#sc .row >> nth=0")
